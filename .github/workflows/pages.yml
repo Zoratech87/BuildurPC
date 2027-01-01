@@ -36,11 +36,25 @@ jobs:
             if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BUILDURPC_API)) {
               throw Error("Isi URL Web App di public/config.js sebelum deploy.");
             }'
+      - name: Check anonymous Google Sheets read access
+        run: node scripts/check-sheets.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
       - uses: actions/deploy-pages@v4
         id: deployment
-      - name: Check anonymous Google Sheets read access
-        run: node scripts/check-sheets.mjs
+      - name: Verify deployed BuildurPC homepage
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in {1..8}; do
+            if curl -fsSL --max-time 10 "$SITE_URL" -o "$RUNNER_TEMP/home.html" &&
+               cmp dist-pages/index.html "$RUNNER_TEMP/home.html" &&
+               curl -fsSL --max-time 10 "${SITE_URL%/}/config.js" -o "$RUNNER_TEMP/config.js" &&
+               cmp dist-pages/config.js "$RUNNER_TEMP/config.js"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
