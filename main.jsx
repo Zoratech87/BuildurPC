@@ -1,3 +1,4 @@
+import { copiedProduct, rupiah } from "./product-fields.js";
 import { api, currentPath, hrefFor, asset } from "./client.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -664,6 +665,46 @@ function ComponentRow({ p, change, remove, index, publishing }) {
     if (publishing && pending.current) stop();
   }, [publishing]);
 
+  function applyInfo(info) {
+    change((current) => {
+      if (current.url !== p.url) return current;
+      return {
+        ...current,
+        name: current.name || info.name || "",
+        price: current.price === "" && info.price ? info.price : current.price,
+        image: current.image || info.image || "",
+      };
+    });
+  }
+
+  function pasteProduct(event) {
+    event.preventDefault();
+    const clipboard = event.clipboardData;
+    const info = copiedProduct(
+      clipboard.getData("text/plain"),
+      clipboard.getData("text/html"),
+    );
+    const fields = [
+      ["name", "nama"],
+      ["price", "harga"],
+      ["image", "gambar"],
+    ]
+      .filter(([key]) => info[key] && p[key] === "")
+      .map(([, label]) => label);
+    if (!fields.length) {
+      show(
+        "Tidak ada data baru. Salin harga seperti Rp1.215.000 atau tag <img> produk. Kolom yang sudah terisi dipertahankan.",
+      );
+      return;
+    }
+    stop(
+      "Berhasil mengisi " +
+        fields.join(", ") +
+        ". Periksa kembali varian dan harga satuan.",
+    );
+    applyInfo(info);
+  }
+
   async function fill() {
     const controller = new AbortController();
     pending.current = controller;
@@ -676,16 +717,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
     try {
       const info = await api("product", { url: p.url }, controller.signal);
       if (controller.signal.aborted) return;
-      change((current) => {
-        if (current.url !== p.url) return current;
-        return {
-          ...current,
-          name: current.name || info.name || "",
-          price:
-            current.price === "" && info.price ? info.price : current.price,
-          image: current.image || info.image || "",
-        };
-      });
+      applyInfo(info);
       show(
         "Periksa harga, gambar, dan varian produk. Lengkapi data yang kosong.",
       );
@@ -741,6 +773,21 @@ function ComponentRow({ p, change, remove, index, publishing }) {
             </button>
           </div>
         </label>
+        <details className="full product-paste">
+          <summary>Tempel data produk dari toko</summary>
+          <small>
+            Salin bagian nama, harga dan gambar di halaman produk, lalu tempel
+            di sini. Bisa juga tempel tag &lt;img&gt; atau harga saja. Hanya
+            kolom kosong yang diisi.
+          </small>
+          <input
+            aria-label="Tempel data produk"
+            placeholder="Tempel di sini (Ctrl+V)"
+            value=""
+            onChange={() => {}}
+            onPaste={pasteProduct}
+          />
+        </details>
         <small role="status" className="full" hidden={!msg}>
           {msg}
         </small>
@@ -773,6 +820,13 @@ function ComponentRow({ p, change, remove, index, publishing }) {
             min="0"
             max="999999999"
             value={p.price}
+            onPaste={(e) => {
+              const price = rupiah(e.clipboardData.getData("text/plain"));
+              if (price) {
+                e.preventDefault();
+                change({ price });
+              }
+            }}
             placeholder="0"
             onChange={(e) => change({ price: e.target.value })}
           />
@@ -830,10 +884,20 @@ function ComponentRow({ p, change, remove, index, publishing }) {
               type="url"
               placeholder="https://..."
               value={p.image}
+              onPaste={(e) => {
+                if (/<img\b/i.test(e.clipboardData.getData("text/plain")))
+                  pasteProduct(e);
+              }}
               onChange={(e) => change({ image: e.target.value })}
             />
           </div>
         </label>
+        {/[?&]x-expires=/i.test(p.image) && (
+          <small className="full">
+            Tautan gambar ini bersifat sementara. Gunakan URL permanen agar foto
+            tetap tampil saat rakitan dibagikan.
+          </small>
+        )}
         <div className="between full">
           <small>Subtotal</small>
           <b>{money(p.qty * p.price)}</b>

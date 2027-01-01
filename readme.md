@@ -68,3 +68,11 @@ Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak d
 - Pencarian menerima nama komponen seperti RTX 3060 12GB. Filter performa memakai urutan perkiraan di `model.js`, bukan hasil benchmark. Game dan estimasi daya diisi perakit. Gunakan [Wattlab](https://zoratech87.github.io/Wattlab/) untuk menghitung daya.
 - Tautan pendek `/r/<id>` memakai domain situs. Agar dapat diakses publik, jalankan server Node.js di hosting HTTPS dengan alamat tetap. GitHub Pages saja tidak menjalankan API. Data rakitan beserta semua URL bersifat publik. Bookmark tersimpan di browser.
 - Pengiriman tanpa akun dibatasi 30 permintaan per menit per IP bersama fitur isi otomatis. Sebelum peluncuran skala besar, sesuaikan pengaturan proxy tepercaya dengan hosting dan siapkan moderasi spam. Pengujian otomatis menggunakan simulasi Sheets dan metadata, tanpa kredensial asli.
+
+## Mengambil data produk Tokopedia
+
+Di bagian Komponen, masukkan URL produk lalu klik **Isi otomatis**. Jika metadata tidak lengkap, skrip terbaru juga mencari gambar utama dan elemen harga produk pada HTML yang dikirim toko. Hasil bisa berbeda dari tampilan browser jika toko memerlukan JavaScript atau membatasi akses.
+
+Untuk memperbarui deployment lama, ganti isi Code.gs di editor Apps Script dengan [versi terbaru](apps-script/Code.gs), simpan, lalu pilih **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. URL dan pengaturan spreadsheet tetap berlaku.
+
+Tanpa memperbarui skrip, kamu juga bisa membuka **Tempel data produk dari toko** di bawah tautan marketplace. Salin dan tempel bagian produk dari browser, atau tempel tag gambar dan teks harga secara terpisah. Hanya kolom kosong yang diisi. Teks seperti Rp1.215.000 juga bisa ditempel langsung di kolom harga. Salinan HTML diproses di browser dan tidak dikirim ke spreadsheet. Saat diterbitkan, nama, harga, dan URL yang tercantum pada formulir menjadi publik. Gambar dengan parameter x-expires dapat kedaluwarsa. Gunakan alamat gambar permanen yang kamu punya izin untuk tampilkan.

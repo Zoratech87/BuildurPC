@@ -1,3 +1,9 @@
+import {
+  rupiah,
+  priceSelector,
+  imageSelector,
+  imageName,
+} from "./product-fields.js";
 import { load } from "cheerio";
 const hosts = new Set([
   "tokopedia.com",
@@ -53,15 +59,25 @@ export function extract(html, base) {
     .replace(/[.,]0{1,2}$/, "")
     .replace(/[.,\s]/g, "");
   const price =
-    currency === "IDR" && /^\d{1,9}$/.test(amount) ? Number(amount) : 0;
-  const src = [p.image].flat()[0] || meta("og:image");
+    currency !== "IDR"
+      ? 0
+      : /^\d{1,9}$/.test(amount)
+        ? Number(amount)
+        : rupiah($(priceSelector).first().text());
+  const mainImage = $(imageSelector).first();
+  const src = [p.image].flat()[0] || meta("og:image") || mainImage.attr("src");
   let image = "";
   if (src)
     try {
       const url = new URL(src.url || src, base);
       if (url.protocol === "https:" && url.href.length <= 750) image = url.href;
     } catch {}
-  const name = String(p.name || meta("og:title") || "").slice(0, 130);
+  const name = String(
+    p.name ||
+      meta("og:title") ||
+      $("h1").first().text().trim() ||
+      imageName(mainImage.attr("alt") || ""),
+  ).slice(0, 130);
   return { name, price, image };
 }
 export async function lookup(link) {

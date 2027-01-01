@@ -122,3 +122,22 @@ test("Apps Script product metadata and submission burst limit", () => {
   for (let i = 0; i < 30; i++) assert(post(build).id);
   assert.match(post(build).error, /Terlalu banyak/);
 });
+
+import { extract } from "./product.js";
+test("Tokopedia product HTML uses the main photo and unit price, preserving signed query parameters", () => {
+  const { context } = fixture();
+  const html =
+    '<img src="https://example.com/logo.png"><span>Subtotal Rp2.430.000</span>' +
+    '<img fetchpriority="high" width="100%" src="https://example.com/p.jpeg?lk3s=abc&amp;x-expires=1798824527&amp;x-signature=A%2BB%3D" alt="Gambar Processor Intel Core i3 12100F dari SidikShop23 Kota Bandung Tokopedia">' +
+    '<div data-testid="lblPDPDetailProductPrice">Rp1.215.000</div>';
+  const expected = {
+    name: "Processor Intel Core i3 12100F",
+    price: 1215000,
+    image:
+      "https://example.com/p.jpeg?lk3s=abc&x-expires=1798824527&x-signature=A%2BB%3D",
+  };
+  for (const read of [context.parseProduct_, extract]) {
+    assert.deepEqual({ ...read(html) }, expected);
+    assert.equal(read(html.replace("Rp1.215.000", "")).price, 0);
+  }
+});

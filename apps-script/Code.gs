@@ -263,6 +263,49 @@ function product_(url) {
   throw Error();
 }
 
+// Fallback for product details rendered in the HTML returned by the store.
+function mainFields_(html) {
+  const page = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+  const decode = (s) =>
+    (s || "")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&");
+  let image = "",
+    alt = "";
+  for (const tag of page.match(/<img\b[^>]*>/gi) || []) {
+    const label = decode((tag.match(/\salt\s*=\s*(["'])(.*?)\1/i) || [])[2]);
+    if (!(
+      /\sdata-testid=["']PDPMainImage["']/i.test(tag) ||
+      (/^Gambar /i.test(label) &&
+        (/\sfetchpriority=["']high["']/i.test(tag) ||
+          / Tokopedia$/i.test(label)))
+    ))
+      continue;
+    const source = decode((tag.match(/\ssrc\s*=\s*(["'])(.*?)\1/i) || [])[2]);
+    if (!/^https:\/\//i.test(source)) continue;
+    try {
+      image = link_(source);
+    } catch (e) {
+      continue;
+    }
+    alt = label
+      .replace(/^Gambar\s+/i, "")
+      .replace(/\s+dari\s+.+\s+Tokopedia$/i, "");
+    break;
+  }
+  const title = page.match(/<h1\b[^>]*>([^<]{1,250})<\/h1>/i);
+  const priceTag = page.match(
+    /<(?:div|span|p|strong|b)\b[^>]*\s(?:data-testid=["']lblPDPDetailProductPrice["']|itemprop=["']price["']|class=["']price["'])[^>]*>(?:\s*<span\b[^>]*>)?\s*(Rp\.?(?:\s|&nbsp;)*[\d.]+(?:,00)?)\s*</i,
+  );
+  return {
+    name: title ? decode(title[1]).trim() : alt,
+    image,
+    amount: priceTag ? decode(priceTag[1]) : "",
+  };
+}
+
 function parseProduct_(html) {
   const meta = {};
   for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
@@ -292,12 +335,14 @@ function parseProduct_(html) {
   const offer = [].concat(product.offers)[0] || {};
   const currency =
     offer.priceCurrency || meta["product:price:currency"] || "IDR";
+  const fields = mainFields_(html);
   const raw = String(
     offer.price ||
       offer.lowPrice ||
       meta["product:price:amount"] ||
       meta["og:price:amount"] ||
       meta.price ||
+      fields.amount ||
       "",
   )
     .replace(/^(rp\.?|idr)\s*/i, "")
@@ -309,10 +354,14 @@ function parseProduct_(html) {
   try {
     image = link_(src.url || src);
   } catch (e) {}
+  if (!image) image = fields.image;
   if (!price && !image) throw Error();
   return {
     price,
     image,
-    name: String(product.name || meta["og:title"] || "").slice(0, 130),
+    name: String(product.name || meta["og:title"] || fields.name || "").slice(
+      0,
+      130,
+    ),
   };
 }

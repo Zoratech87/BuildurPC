@@ -989,3 +989,11 @@ fieldset {
     padding: 0 12px;
   }
 }
+.product-paste summary {
+  cursor: pointer;
+  color: #48760b;
+}
+.product-paste small {
+  display: block;
+  margin: 8px 0;
+}
