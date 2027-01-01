@@ -75,4 +75,6 @@ Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak d
 
 Untuk memperbarui deployment lama, ganti isi Code.gs di editor Apps Script dengan [versi terbaru](apps-script/Code.gs), simpan, lalu pilih **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. URL dan pengaturan spreadsheet tetap berlaku.
 
+zoratech
+
 Tanpa memperbarui skrip, kamu juga bisa membuka **Tempel data produk dari toko** di bawah tautan marketplace. Salin dan tempel bagian produk dari browser, atau tempel tag gambar dan teks harga secara terpisah. Hanya kolom kosong yang diisi. Teks seperti Rp1.215.000 juga bisa ditempel langsung di kolom harga. Salinan HTML diproses di browser dan tidak dikirim ke spreadsheet. Saat diterbitkan, nama, harga, dan URL yang tercantum pada formulir menjadi publik. Gambar dengan parameter x-expires dapat kedaluwarsa. Gunakan alamat gambar permanen yang kamu punya izin untuk tampilkan.
