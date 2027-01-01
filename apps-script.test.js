@@ -141,3 +141,59 @@ test("Tokopedia product HTML uses the main photo and unit price, preserving sign
     assert.equal(read(html.replace("Rp1.215.000", "")).price, 0);
   }
 });
+
+test("Toco selects the signed main image or largest srcset and ignores the subtotal", () => {
+  const { context, post } = fixture();
+  const photo = (w) =>
+    "https://pix.toco.id/resize/w:" +
+    w +
+    ",h:" +
+    w +
+    ",fit:cover,f:webp,q:85/toco/example.webp?s=test" +
+    w;
+  const tag =
+    '<img src="' +
+    photo(700) +
+    '" srcset="' +
+    photo(300) +
+    " 300w, " +
+    photo(700) +
+    " 700w, " +
+    photo(500) +
+    ' 500w" alt="selected photo" loading="eager" fetchpriority="high">';
+  const title = "Colorful RTX 3060 12 GB Garansi Resmi";
+  const html =
+    '<meta property="og:image" content="https://example.com/logo.png"><img src="' +
+    photo(100) +
+    '">' +
+    tag +
+    "<h1>" +
+    title +
+    "</h1><div>Rp5.600.000</div><span>Kondisi Bekas</span><div>Subtotal Rp11.200.000</div>";
+  for (const parse of [context.parseProduct_, extract]) {
+    for (const input of [html, html.replace('src="' + photo(700) + '"', "")]) {
+      assert.deepEqual(
+        { ...parse(input) },
+        { price: 5600000, name: title, image: photo(700) },
+      );
+    }
+    assert.deepEqual(
+      { ...parse(tag) },
+      { price: 0, name: "", image: photo(700) },
+    );
+    assert.equal(parse(html.replace("Rp5.600.000", "")).price, 0);
+  }
+  let calls = 0;
+  context.UrlFetchApp = {
+    fetch: () => {
+      calls++;
+      return { getResponseCode: () => 200, getContentText: () => html };
+    },
+  };
+  assert(post({ url: "https://shopee.co.id/example" }, "product").error);
+  assert.equal(calls, 0);
+  assert.equal(
+    post({ url: "https://toco.id/listing/example" }, "product").price,
+    5600000,
+  );
+});

@@ -69,9 +69,9 @@ Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak d
 - Tautan pendek `/r/<id>` memakai domain situs. Agar dapat diakses publik, jalankan server Node.js di hosting HTTPS dengan alamat tetap. GitHub Pages saja tidak menjalankan API. Data rakitan beserta semua URL bersifat publik. Bookmark tersimpan di browser.
 - Pengiriman tanpa akun dibatasi 30 permintaan per menit per IP bersama fitur isi otomatis. Sebelum peluncuran skala besar, sesuaikan pengaturan proxy tepercaya dengan hosting dan siapkan moderasi spam. Pengujian otomatis menggunakan simulasi Sheets dan metadata, tanpa kredensial asli.
 
-## Mengambil data produk Tokopedia
+## Mengambil data produk Tokopedia dan Toco
 
-Di bagian Komponen, masukkan URL produk lalu klik **Isi otomatis**. Jika metadata tidak lengkap, skrip terbaru juga mencari gambar utama dan elemen harga produk pada HTML yang dikirim toko. Hasil bisa berbeda dari tampilan browser jika toko memerlukan JavaScript atau membatasi akses.
+**Isi otomatis hanya tersedia untuk Tokopedia dan Toco.** Tautan marketplace lain tetap dapat disimpan secara manual. Di bagian Komponen, masukkan URL produk lalu klik **Isi otomatis**. Jika metadata tidak lengkap, skrip terbaru juga mencari gambar utama dan elemen harga produk pada HTML yang dikirim toko. Hasil bisa berbeda dari tampilan browser jika toko memerlukan JavaScript atau membatasi akses.
 
 Untuk memperbarui deployment lama, ganti isi Code.gs di editor Apps Script dengan [versi terbaru](apps-script/Code.gs), simpan, lalu pilih **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. URL dan pengaturan spreadsheet tetap berlaku.
 

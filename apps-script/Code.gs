@@ -231,16 +231,8 @@ function product_(url) {
     "m.tokopedia.com",
     "tokopedia.link",
     "tk.tokopedia.com",
-    "shopee.co.id",
-    "www.shopee.co.id",
-    "s.shopee.co.id",
-    "shope.ee",
     "toco.id",
     "www.toco.id",
-    "www.blibli.com",
-    "www.lazada.co.id",
-    "www.bukalapak.com",
-    "www.enterkomputer.com",
   ];
   for (let i = 0; i < 5; i++) {
     const host = /^https:\/\/([a-z0-9.-]+)(?:[/?#]|$)/i.exec(link_(url));
@@ -276,6 +268,30 @@ function mainFields_(html) {
     alt = "";
   for (const tag of page.match(/<img\b[^>]*>/gi) || []) {
     const label = decode((tag.match(/\salt\s*=\s*(["'])(.*?)\1/i) || [])[2]);
+    if (/^selected photo$/i.test(label)) {
+      const src = decode((tag.match(/\ssrc\s*=\s*(["'])(.*?)\1/i) || [])[2]);
+      const srcset = decode(
+        (tag.match(/\ssrcset\s*=\s*(["'])(.*?)\1/i) || [])[2],
+      );
+      let best = /^https:\/\/pix\.toco\.id\//i.test(src) ? src : "";
+      if (!best) {
+        // Commas inside Toco resize paths are part of the signed URL.
+        const candidates = /(https:\/\/pix\.toco\.id\/[^\s"']+)\s+(\d+)w\b/gi;
+        let candidate,
+          width = 0;
+        while ((candidate = candidates.exec(srcset))) {
+          if (Number(candidate[2]) > width) {
+            best = candidate[1];
+            width = Number(candidate[2]);
+          }
+        }
+      }
+      if (best && best.length <= 750) {
+        image = link_(best);
+        break;
+      }
+      continue;
+    }
     if (!(
       /\sdata-testid=["']PDPMainImage["']/i.test(tag) ||
       (/^Gambar /i.test(label) &&
@@ -296,13 +312,31 @@ function mainFields_(html) {
     break;
   }
   const title = page.match(/<h1\b[^>]*>([^<]{1,250})<\/h1>/i);
+  const isToco = /^https:\/\/pix\.toco\.id\//i.test(image);
+  let tocoAmount = "";
+  if (isToco && title) {
+    const offset = title.index + title[0].length;
+    const region = decode(
+      page.slice(offset, offset + 4000).replace(/<[^>]*>/g, " "),
+    )
+      .trim()
+      .slice(0, 300)
+      .split(/subtotal|ongkir|cicilan|kondisi|stok|deskripsi/i)[0];
+    const values = region.match(/Rp\.?\s*[\d.]+(?:,00)?/gi) || [];
+    if (
+      values.length === 1 &&
+      /^Rp\.?\s*(\d{1,3}(?:\.\d{3})+|\d{1,9})(?:,00)?$/i.test(values[0])
+    )
+      tocoAmount = values[0];
+  }
   const priceTag = page.match(
     /<(?:div|span|p|strong|b)\b[^>]*\s(?:data-testid=["']lblPDPDetailProductPrice["']|itemprop=["']price["']|class=["']price["'])[^>]*>(?:\s*<span\b[^>]*>)?\s*(Rp\.?(?:\s|&nbsp;)*[\d.]+(?:,00)?)\s*</i,
   );
   return {
     name: title ? decode(title[1]).trim() : alt,
     image,
-    amount: priceTag ? decode(priceTag[1]) : "",
+    amount: priceTag ? decode(priceTag[1]) : tocoAmount,
+    isToco,
   };
 }
 
@@ -349,7 +383,9 @@ function parseProduct_(html) {
     .replace(/[.,]0{1,2}$/, "")
     .replace(/[.,\s]/g, "");
   const price = currency === "IDR" && /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
-  const src = [].concat(product.image)[0] || meta["og:image"] || "";
+  const src = fields.isToco
+    ? fields.image
+    : [].concat(product.image)[0] || meta["og:image"] || "";
   let image = "";
   try {
     image = link_(src.url || src);

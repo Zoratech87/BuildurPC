@@ -1,36 +1,14 @@
 import {
+  supportsAutofill,
+  tocoPhoto,
+  tocoPrice,
   rupiah,
   priceSelector,
   imageSelector,
   imageName,
 } from "./product-fields.js";
 import { load } from "cheerio";
-const hosts = new Set([
-  "tokopedia.com",
-  "www.tokopedia.com",
-  "m.tokopedia.com",
-  "tokopedia.link",
-  "tk.tokopedia.com",
-  "shopee.co.id",
-  "www.shopee.co.id",
-  "s.shopee.co.id",
-  "shope.ee",
-  "toco.id",
-  "www.toco.id",
-  "www.blibli.com",
-  "www.lazada.co.id",
-  "www.bukalapak.com",
-  "www.enterkomputer.com",
-]);
-export function allowed(u) {
-  return (
-    u.protocol === "https:" &&
-    hosts.has(u.hostname) &&
-    !u.port &&
-    !u.username &&
-    !u.password
-  );
-}
+export { supportsAutofill as allowed };
 export function extract(html, base) {
   const $ = load(html);
   const meta = (k) =>
@@ -58,14 +36,21 @@ export function extract(html, base) {
     .replace(/^(rp\.?|idr)\s*/i, "")
     .replace(/[.,]0{1,2}$/, "")
     .replace(/[.,\s]/g, "");
+  const selected = $('img[alt="selected photo"]').first();
+  const photo = tocoPhoto(selected.attr("src"), selected.attr("srcset"));
+  const heading = $("h1").first().text().trim();
   const price =
     currency !== "IDR"
       ? 0
       : /^\d{1,9}$/.test(amount)
         ? Number(amount)
-        : rupiah($(priceSelector).first().text());
+        : rupiah($(priceSelector).first().text()) ||
+          (photo && heading
+            ? tocoPrice($("body").text().split(heading).at(-1))
+            : 0);
   const mainImage = $(imageSelector).first();
-  const src = [p.image].flat()[0] || meta("og:image") || mainImage.attr("src");
+  const src =
+    photo || [p.image].flat()[0] || meta("og:image") || mainImage.attr("src");
   let image = "";
   if (src)
     try {
@@ -75,7 +60,7 @@ export function extract(html, base) {
   const name = String(
     p.name ||
       meta("og:title") ||
-      $("h1").first().text().trim() ||
+      heading ||
       imageName(mainImage.attr("alt") || ""),
   ).slice(0, 130);
   return { name, price, image };
@@ -84,7 +69,7 @@ export async function lookup(link) {
   let u = new URL(link);
   const signal = AbortSignal.timeout(7500);
   for (let i = 0; i < 5; i++) {
-    if (!allowed(u)) throw Error("unsupported");
+    if (!supportsAutofill(u)) throw Error("unsupported");
     const r = await fetch(u, {
       redirect: "manual",
       signal,

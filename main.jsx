@@ -1,4 +1,4 @@
-import { copiedProduct, rupiah } from "./product-fields.js";
+import { copiedProduct, rupiah, supportsAutofill } from "./product-fields.js";
 import { api, currentPath, hrefFor, asset } from "./client.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -652,6 +652,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
   const [msg, show] = useState("");
   const [busy, wait] = useState(false);
   const pending = useRef(null);
+  const supported = supportsAutofill(p.url);
 
   function stop(message = "") {
     pending.current?.abort();
@@ -761,7 +762,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
             <button
               type="button"
               className="secondary"
-              disabled={!p.url || publishing}
+              disabled={!supported || publishing}
               onClick={
                 busy
                   ? () => stop("Pembacaan dibatalkan. Silakan isi manual.")
@@ -773,6 +774,12 @@ function ComponentRow({ p, change, remove, index, publishing }) {
             </button>
           </div>
         </label>
+        {p.url && !supported && (
+          <small className="full" role="status">
+            Gunakan tautan HTTPS Tokopedia atau Toco untuk isi otomatis. Tautan
+            lain tetap bisa disimpan dengan data manual.
+          </small>
+        )}
         <details className="full product-paste">
           <summary>Tempel data produk dari toko</summary>
           <small>
@@ -1018,8 +1025,11 @@ function Editor({ save, demo }) {
           <div className="intro">
             <h2>Komponen</h2>
             <p>
-              Tempel link Tokopedia, Shopee, Toco, atau toko lain. Isi otomatis
-              bergantung pada metadata publik toko.
+              <strong>
+                Isi otomatis hanya tersedia untuk Tokopedia dan Toco.
+              </strong>{" "}
+              Hasil bergantung pada data publik toko. Untuk marketplace lain,
+              masukkan data secara manual.
             </p>
           </div>
           {parts.map((p, i) => (

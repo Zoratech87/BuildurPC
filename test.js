@@ -62,12 +62,20 @@ test("metadata parser", () => {
   );
 });
 test("restrict product fetch host and validate submissions", () => {
-  assert(allowed(new URL("https://shopee.co.id/item")));
+  for (const u of [
+    "https://toco.id/listing/test",
+    "https://www.toco.id/listing/x",
+    "https://tk.tokopedia.com/abc",
+    "https://www.tokopedia.com/shop/product",
+  ])
+    assert(allowed(new URL(u)));
   for (const u of [
     "https://127.0.0.1",
     "https://toco.id.evil.com",
     "https://toco.id@localhost",
-    "http://shopee.co.id",
+    "https://shopee.co.id/item",
+    "https://www.blibli.com",
+    "http://toco.id",
   ])
     assert(!allowed(new URL(u)));
   assert(build.safeParse(b).success);
