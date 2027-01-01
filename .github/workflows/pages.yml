@@ -42,3 +42,5 @@ jobs:
           path: dist-pages
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Check anonymous Google Sheets read access
+        run: node scripts/check-sheets.mjs

@@ -1,3 +1,2 @@
-// Tempel URL Web App dari Google Apps Script di antara tanda kutip.
-// URL ini akan terlihat oleh pengunjung. Jangan masukkan kunci atau token.
-window.BUILDURPC_API = "";
+// URL publik Web App Google Apps Script untuk BuildurPC.
+window.BUILDURPC_API = "https://script.google.com/macros/s/AKfycbwQF0d87bD_zUtmyAMxzSkZ_ocMBTraCWDl1Ua6-wQR-tQMoZVi9PFJfzxf715MAjTMVg/exec";
