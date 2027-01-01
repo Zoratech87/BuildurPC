@@ -647,30 +647,60 @@ function fresh(type) {
     gb: "",
   };
 }
-function ComponentRow({ p, change, remove, index }) {
-  const [msg, show] = useState(""),
-    [busy, wait] = useState(false);
+function ComponentRow({ p, change, remove, index, publishing }) {
+  const [msg, show] = useState("");
+  const [busy, wait] = useState(false);
+  const pending = useRef(null);
+
+  function stop(message = "") {
+    pending.current?.abort();
+    pending.current = null;
+    wait(false);
+    show(message);
+  }
+
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (publishing && pending.current) stop();
+  }, [publishing]);
+
   async function fill() {
+    const controller = new AbortController();
+    pending.current = controller;
     wait(true);
-    show("");
+    show("Sedang membaca produk. Kamu tetap bisa mengisi kolom di bawah.");
+    const timer = setTimeout(() => {
+      if (pending.current === controller)
+        stop("Toko belum merespons dalam 8 detik. Isi manual atau coba lagi.");
+    }, 8000);
     try {
-      const info = await api("product", { url: p.url });
-      change({
-        name: p.name || info.name,
-        price: info.price || p.price,
-        image: info.image || p.image,
+      const info = await api("product", { url: p.url }, controller.signal);
+      if (controller.signal.aborted) return;
+      change((current) => {
+        if (current.url !== p.url) return current;
+        return {
+          ...current,
+          name: current.name || info.name || "",
+          price:
+            current.price === "" && info.price ? info.price : current.price,
+          image: current.image || info.image || "",
+        };
       });
       show(
-        "Periksa kembali harga, gambar, dan varian produk. Lengkapi data yang kosong.",
+        "Periksa harga, gambar, dan varian produk. Lengkapi data yang kosong.",
       );
     } catch (e) {
-      show(e.message);
+      if (!controller.signal.aborted) show(e.message);
     } finally {
-      wait(false);
+      clearTimeout(timer);
+      if (pending.current === controller) {
+        pending.current = null;
+        wait(false);
+      }
     }
   }
   return (
-    <fieldset disabled={busy}>
+    <fieldset>
       <div className="between">
         <b>Komponen {index + 1}</b>
         <button
@@ -692,22 +722,28 @@ function ComponentRow({ p, change, remove, index }) {
               value={p.url}
               maxLength="750"
               onChange={(e) => {
+                stop();
                 change({ url: e.target.value });
-                show("");
               }}
             />
             <button
               type="button"
               className="secondary"
-              disabled={!p.url}
-              onClick={fill}
+              disabled={!p.url || publishing}
+              onClick={
+                busy
+                  ? () => stop("Pembacaan dibatalkan. Silakan isi manual.")
+                  : fill
+              }
             >
-              <WandSparkles />
-              {busy ? "Membaca..." : "Isi otomatis"}
+              {busy ? <X /> : <WandSparkles />}
+              {busy ? "Batalkan" : "Isi otomatis"}
             </button>
           </div>
         </label>
-        {msg && <small className="full">{msg}</small>}
+        <small role="status" className="full" hidden={!msg}>
+          {msg}
+        </small>
         <label>
           Jenis
           <select
@@ -814,10 +850,6 @@ function Editor({ save, demo }) {
   async function submit(e) {
     e.preventDefault();
     if (busy || !parts.length || !cats.length) return;
-    if (e.target.querySelector("fieldset:disabled")) {
-      warn("Tunggu hingga pembacaan produk selesai.");
-      return;
-    }
     const data = Object.fromEntries(new FormData(e.target));
     wait(true);
     warn("");
@@ -931,9 +963,16 @@ function Editor({ save, demo }) {
               key={p.key}
               p={p}
               index={i}
+              publishing={busy}
               change={(diff) =>
                 set((arr) =>
-                  arr.map((x) => (x.key === p.key ? { ...x, ...diff } : x)),
+                  arr.map((x) =>
+                    x.key !== p.key
+                      ? x
+                      : typeof diff === "function"
+                        ? diff(x)
+                        : { ...x, ...diff },
+                  ),
                 )
               }
               remove={() => set(parts.filter((x) => x.key !== p.key))}

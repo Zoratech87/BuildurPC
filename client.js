@@ -6,7 +6,7 @@ export const hrefFor = (path) => (pages ? "#" + path : path);
 export const asset = (path) =>
   import.meta.env.BASE_URL + path.replace(/^\//, "");
 
-export async function api(path, data) {
+export async function api(path, data, signal) {
   if (pages && !endpoint) {
     throw Error("Alamat Apps Script belum diatur di config.js.");
   }
@@ -17,6 +17,7 @@ export async function api(path, data) {
     throw Error("Gunakan URL Web App Apps Script yang diakhiri /exec.");
   }
   const options = {
+    signal,
     credentials: "omit",
     redirect: "follow",
     cache: "no-store",
@@ -38,11 +39,9 @@ export async function api(path, data) {
         : "Tidak dapat menghubungi server.",
     );
   });
-  const body = await res
-    .json()
-    .catch(() => ({
-      error: "Respons tidak valid. Periksa URL dan izin akses aplikasi.",
-    }));
+  const body = await res.json().catch(() => ({
+    error: "Respons tidak valid. Periksa URL dan izin akses aplikasi.",
+  }));
   if (!res.ok || body?.error) throw Error(body?.error || "Permintaan gagal.");
   if (path === "builds" && (data ? !body?.id : !Array.isArray(body?.builds)))
     throw Error("Format respons rakitan tidak sesuai.");
