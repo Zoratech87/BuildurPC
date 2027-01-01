@@ -1,8 +1,36 @@
 # BuildurPC
 
-Galeri rakitan PC komunitas berbahasa Indonesia. React dan Vite menangani antarmuka. Server Node.js menyajikan situs, menyimpan rakitan ke Google Sheets, dan membaca metadata publik produk.
+Galeri rakitan PC komunitas berbahasa Indonesia. GitHub Pages menyajikan antarmuka statis. Google Apps Script menerima kiriman publik, menghitung harga serta RAM, dan menyimpan data di spreadsheet pribadi pemilik. Pengunjung tidak perlu login.
 
-## Menjalankan aplikasi
+## Menghubungkan Google Sheets tanpa API key
+
+1. Buat [spreadsheet kosong](https://sheets.new) khusus untuk BuildurPC. Pertahankan akses **Restricted**. Hindari menyimpan data pribadi di tab aplikasi.
+2. Dari spreadsheet, buka **Ekstensi → Apps Script**. Di proyek baru, ganti contoh fungsi di editor dengan seluruh isi [apps-script/Code.gs](apps-script/Code.gs), lalu simpan.
+3. Pilih fungsi **setup** di bagian atas editor dan klik **Run**. Tinjau dan berikan izin dengan akun pemilik spreadsheet. Pastikan tab **BuildurPC** sudah muncul. Skrip mengingat ID spreadsheet dan tab secara otomatis. Jangan menjalankan doPost dari editor.
+4. Pilih **Deploy → New deployment → Select type → Web app**. Pilih **Execute as → Me** dan **Who has access → Anyone**. Klik **Deploy** dan salin **Web app URL** yang berakhiran `/exec`. Jika hanya ada pilihan yang mewajibkan login, gunakan akun yang mengizinkan akses anonim atau hubungi admin Workspace.
+5. Buka URL itu di jendela samaran tanpa login. Pada spreadsheet baru hasilnya seharusnya `{"demo":false,"builds":[]}`. Bila diminta login, periksa pengaturan akses dan pastikan URL bukan `/dev`.
+6. Masukkan URL publik tersebut di [public/config.js](public/config.js). Jika memakai paket statis yang sudah diekstrak, edit `config.js` di samping `index.html`. Contoh format berikut memerlukan ID deployment asli.
+
+```js
+window.BUILDURPC_API = "https://script.google.com/macros/s/ID_DEPLOYMENT/exec";
+```
+
+Tidak perlu API key, JSON service account, ID spreadsheet di browser, atau akses editor untuk publik. URL ini memang dapat dilihat dan dipanggil oleh siapa saja. Semua kiriman langsung tampil. Aplikasi membatasi lonjakan kiriman melalui cache bersama (30 per aksi per menit, bukan per IP). Ini bukan perlindungan spam lengkap. Pemilik dapat memoderasi dengan menghapus baris dari tab. Jangan mengubah kolom dan header. Pengambilan metadata marketplace memakai UrlFetchApp dan bergantung pada akses publik toko. Data dapat diisi manual. Kuota Apps Script berlaku bagi akun pemilik. Untuk memperbarui skrip, gunakan **Deploy → Manage deployments → Edit → New version → Deploy** agar URL tetap sama.
+
+## Menerbitkan di GitHub Pages
+
+Pilih satu cara berikut.
+
+- **Kode sumber**. Di repositori GitHub, buka **Settings → Pages → Build and deployment → Source → GitHub Actions**. Push kode sumber termasuk konfigurasi ke branch `main`. [Workflow](.github/workflows/pages.yml) menjalankan tes dan build lalu mengunggah hanya `dist-pages/`. Workflow menolak URL kosong. Untuk menjalankan ulang, pilih **Actions → Deploy BuildurPC → Run workflow**.
+- **Paket statis**. Ekstrak ZIP hasil build. Setelah mengisi `config.js`, unggah isi folder hasil ekstrak termasuk `assets/` dan `index.html` ke root branch publikasi yang kosong. Pilih **Settings → Pages → Deploy from a branch** lalu pilih branch tersebut dan **/(root)**. Jangan unggah file ZIP mentah atau menimpa kode sumber. Untuk membuat ulang paket, jalankan `npm ci` dan `npm run build:pages` lalu gunakan isi `dist-pages/`.
+
+Alamat target adalah `https://zoratech87.github.io/BuildurPC/`. Uji tanpa login dengan menerbitkan satu rakitan, memeriksa baris baru, lalu membuka tautan `#/r/<id>` dari jendela samaran lain. Rute hash mencegah kesalahan 404 saat halaman detail dimuat ulang. Bookmark tetap lokal di perangkat. GitHub Pages tidak menjalankan server Node.js.
+
+## Alternatif lokal dengan server Node.js
+
+Bagian berikut hanya untuk penggunaan server terpisah dengan `window.BUILDURPC_API` kosong. Lewati bagian ini jika menggunakan GitHub Pages.
+
+### Menjalankan aplikasi
 
 Gunakan Node.js 24.5+ dan npm dari folder proyek.
 
@@ -17,7 +45,7 @@ Server menggunakan port 3000 secara default. Gunakan `npm run dev` untuk pengemb
 
 Tanpa `GOOGLE_SHEET_ID`, pengembangan menggunakan enam contoh ilustratif dan menyimpan tambahan di `.data/builds.jsonl`. Tautan pada contoh mengarah ke pencarian toko. Data ini terpisah dari Google Sheets dan tidak otomatis dipindahkan. Untuk produksi, tetapkan `NODE_ENV=production`. Dalam mode itu server memerlukan spreadsheet kecuali jika demo dipilih secara eksplisit dengan `DEMO_MODE=true`.
 
-## Menghubungkan Google Sheets
+### Google Sheets melalui service account di server Node.js
 
 1. Aktifkan **Google Sheets API** di proyek Google Cloud dan buat service account khusus BuildurPC.
 2. Buat [spreadsheet baru](https://sheets.new) atau pilih file yang sudah ada. Berikan akses **Editor** kepada alamat email service account saja. File tidak perlu dibuka untuk publik.
@@ -33,7 +61,7 @@ GOOGLE_APPLICATION_CREDENTIALS=/lokasi/aman/service-account.json
 
 Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak dibaca atau diubah. Bila tab BuildurPC sudah berisi header yang berbeda, pindahkan atau ubah nama tab lama sebelum menghubungkan. Data lama dengan struktur lain membutuhkan pemetaan terpisah. Setiap baris menyimpan ID, waktu, judul, perakit, kategori, game, watt, foto, total Rp, RAM GB, dan daftar komponen JSON. Nilai disimpan dalam mode RAW. Situs menghitung ulang harga dan kapasitas dari komponen. Cache pembacaan berlaku 10 detik dan dihapus setelah penulisan di server yang sama. Bila koneksi gagal, aplikasi menampilkan galat.
 
-## Cara pakai dan batasan
+### Cara pakai dan batasan
 
 - Masukkan harga satuan dalam rupiah. Untuk dua keping RAM masing-masing 8 GB yang dijual satuan, pilih 8 GB dengan jumlah 2. Bila dijual satu kit, masukkan harga kit, 16 GB dan jumlah 1.
 - Isi otomatis membaca JSON-LD dan Open Graph melalui HTTPS dari domain di `product.js`. Setiap pengalihan diperiksa. Toko yang memerlukan JavaScript, login, atau verifikasi dapat memblokirnya. Cek varian, harga, dan URL gambar sebelum terbit. Harga tidak diperbarui otomatis setelah publikasi.

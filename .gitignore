@@ -6,3 +6,4 @@ dist/
 .data/
 *credentials*.json
 service-account*.json
+dist-pages/

@@ -1,3 +1,4 @@
+import { api, currentPath, hrefFor, asset } from "./client.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -57,32 +58,15 @@ const empty = {
   low: "",
   high: "",
 };
-async function api(path, data) {
-  const res = await fetch(
-    "/api/" + path,
-    data
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        }
-      : {},
-  );
-  const body = await res
-    .json()
-    .catch(() => ({ error: "Respons server tidak valid." }));
-  if (!res.ok || body.error) throw Error(body.error);
-  return body;
-}
 function go(path) {
-  history.pushState({}, "", path);
+  history.pushState({}, "", hrefFor(path));
   window.dispatchEvent(new Event("popstate"));
   window.scrollTo(0, 0);
 }
 function Link({ href, children, ...props }) {
   return (
     <a
-      href={href}
+      href={hrefFor(href)}
       {...props}
       onClick={(e) => {
         if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -112,7 +96,7 @@ function Header({ saved }) {
     <header>
       <div className="wrap bar">
         <Link className="brand" href="/">
-          <img src="/logo.svg" />
+          <img src={asset("logo.svg")} />
           BuildurPC
         </Link>
         <nav>
@@ -137,10 +121,10 @@ function Photo({ b }) {
   return (
     <img
       className={"cover " + (cover === "/hero.webp" ? "fallback" : "")}
-      src={cover}
+      src={cover.startsWith("/") ? asset(cover) : cover}
       alt={b.title}
       onError={(e) => {
-        e.target.src = "/hero.webp";
+        e.target.src = asset("hero.webp");
         e.target.classList.add("fallback");
       }}
     />
@@ -260,7 +244,7 @@ function Modal({ title, close, children }) {
 }
 function Sharing({ b, close }) {
   const [copied, set] = useState(false);
-  const url = location.origin + "/r/" + b.id;
+  const url = new URL(hrefFor("/r/" + b.id), location.href).href;
   return (
     <Modal title="Bagikan rakitan" close={close}>
       <p>
@@ -434,7 +418,7 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
   return (
     <>
       <section className="hero">
-        <img src="/hero.webp" alt="" />
+        <img src={asset("hero.webp")} alt="" />
         <div>
           <h1>{bookmarks ? "Rakitan Tersimpan" : "Jelajahi Rakitan PC"}</h1>
           <p>
@@ -524,11 +508,18 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
         <div className="empty">
           <Monitor />
           <h2>
-            {bookmarks && !builds.length
-              ? "Belum ada rakitan tersimpan"
-              : "Tidak ada rakitan yang cocok"}
+            {builds.length
+              ? "Tidak ada rakitan yang cocok"
+              : bookmarks
+                ? "Belum ada rakitan tersimpan"
+                : "Belum ada rakitan komunitas"}
           </h2>
-          {bookmarks && !builds.length ? (
+          {!bookmarks && !builds.length ? (
+            <Link className="primary" href="/buat">
+              <Plus />
+              Buat rakitan pertama
+            </Link>
+          ) : bookmarks && !builds.length ? (
             <Link className="secondary" href="/">
               Jelajahi rakitan
             </Link>
@@ -603,7 +594,7 @@ function Details({ b, ...actions }) {
                 {p.image ? (
                   <img
                     src={p.image}
-                    onError={(e) => (e.target.src = "/logo.svg")}
+                    onError={(e) => (e.target.src = asset("logo.svg"))}
                   />
                 ) : (
                   <Box />
@@ -795,7 +786,7 @@ function ComponentRow({ p, change, remove, index }) {
               <img
                 className="preview"
                 src={p.image}
-                onError={(e) => (e.target.src = "/logo.svg")}
+                onError={(e) => (e.target.src = asset("logo.svg"))}
               />
             )}
             <input
@@ -1002,7 +993,7 @@ function Editor({ save, demo }) {
   );
 }
 function App() {
-  const [path, setPath] = useState(location.pathname),
+  const [path, setPath] = useState(currentPath()),
     [data, setData] = useState(null),
     [error, warn] = useState("");
   const [saved, mark] = useState(() =>
@@ -1014,13 +1005,14 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
     const move = () => {
-      setPath(location.pathname);
+      setPath(currentPath());
       share(null);
-      if (location.pathname === "/tersimpan" || location.pathname === "/") {
+      if (currentPath() === "/tersimpan" || currentPath() === "/") {
         set(empty);
       }
     };
     window.addEventListener("popstate", move, { signal: controller.signal });
+    window.addEventListener("hashchange", move, { signal: controller.signal });
     api("builds")
       .then(setData)
       .catch((e) => warn(e.message));
