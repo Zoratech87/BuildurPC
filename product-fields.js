@@ -4,6 +4,10 @@ const hosts = new Set([
   "m.tokopedia.com",
   "tokopedia.link",
   "tk.tokopedia.com",
+  "shopee.co.id",
+  "www.shopee.co.id",
+  "s.shopee.co.id",
+  "shope.ee",
   "toco.id",
   "www.toco.id",
 ]);
@@ -41,11 +45,14 @@ export function tocoPhoto(src = "", srcset = "") {
   return best;
 }
 
-export function tocoPrice(afterTitle) {
+export function listingPrice(afterTitle) {
   const region = afterTitle
     .slice(0, 300)
-    .split(/subtotal|ongkir|cicilan|kondisi|stok|deskripsi/i)[0];
-  const values = region.match(/Rp\.?\s*[\d.]+(?:,00)?/gi) || [];
+    .split(
+      /subtotal|ongkir|cicilan|kondisi|stok|deskripsi|voucher|potongan|pengiriman|installment|shipping|\d+x\s*Rp/i,
+    )[0];
+  const values =
+    region.match(/Rp\.?\s*[\d.]+(?:,00)?(?![\d.]|rb|jt|k\b)/gi) || [];
   return values.length === 1 ? rupiah(values[0]) : 0;
 }
 
@@ -61,7 +68,7 @@ export function rupiah(text) {
 export const priceSelector =
   '[data-testid="lblPDPDetailProductPrice"], [itemprop="price"], .price';
 export const imageSelector =
-  'img[fetchpriority="high"][alt^="Gambar "], img[data-testid="PDPMainImage"], img[alt^="Gambar "][alt$="Tokopedia"]';
+  '#pdp_comp-product_media img[fetchpriority="high"], img[src*=".susercontent.com/file/"][alt], img[fetchpriority="high"][alt^="Gambar "], img[data-testid="PDPMainImage"], img[alt^="Gambar "][alt$="Tokopedia"]';
 
 export function imageName(alt) {
   if (/^selected photo$/i.test(alt.trim())) return "";
@@ -74,7 +81,7 @@ export function imageName(alt) {
 export function copiedProduct(plain, rich) {
   // A detached template keeps markup inert. Never display or upload the original clipboard.
   const template = document.createElement("template");
-  const raw = /<(?:img|h1|div|span|p)\b/i.test(plain);
+  const raw = /<(?:img|h1|div|span|p|link)\b/i.test(plain);
   template.innerHTML = (raw ? plain : rich || "").slice(0, 300000);
   const root = template.content;
   root
@@ -95,7 +102,18 @@ export function copiedProduct(plain, rich) {
     .split(/[\r\n]+/)
     .map((x) => x.trim())
     .filter(Boolean);
-  const prices = new Set(lines.map(rupiah).filter(Boolean));
+  const prices = new Set(
+    lines
+      .map((line) => rupiah(line.split(/dengan voucher/i)[0]))
+      .filter(Boolean),
+  );
+  const firstLine = lines[0]?.replace(/^Star\s+/, "") || "";
+  const hasTitle =
+    /[a-z]/i.test(firstLine) &&
+    !/^(?:rp[.\s\d]|https?:|subtotal|ongkir|cicilan|voucher|potongan|pengiriman|diskon)/i.test(
+      firstLine,
+    );
+  const textPrice = hasTitle ? listingPrice(lines.slice(1).join(" ")) : 0;
   const main = root.querySelector(priceSelector);
   const heading = root
     .querySelector('h1,[data-testid="lblPDPDetailProductName"]')
@@ -103,23 +121,26 @@ export function copiedProduct(plain, rich) {
   const price =
     rupiah(main?.textContent || "") ||
     rupiah(root.textContent || "") ||
-    (photo && heading
-      ? tocoPrice(root.textContent.split(heading).at(-1))
-      : 0) ||
+    (heading ? listingPrice(root.textContent.split(heading)[1] || "") : 0) ||
+    textPrice ||
     (prices.size === 1 && !/subtotal|ongkir|cicilan/i.test(plain)
       ? [...prices][0]
       : 0);
   const title =
-    heading ||
+    heading?.replace(/^Star(?=\s|[A-Z]{2})\s*/, "") ||
     imageName(pic?.getAttribute("alt") || "") ||
-    (lines.length <= 4 &&
-    price &&
-    /[a-z]/i.test(lines[0]) &&
-    !/^rp[.\s\d]/i.test(lines[0]) &&
-    !/^https?:/i.test(lines[0])
-      ? lines[0]
-      : "");
-  const image = photo || (pic?.getAttribute("src") || "").trim();
+    (hasTitle && price ? firstLine : "");
+  const image =
+    photo ||
+    backgroundPhoto(
+      root
+        .querySelector('.magnifier,[style*="susercontent.com/file/"]')
+        ?.getAttribute("style"),
+    ) ||
+    root
+      .querySelector('link[as="image"][href*=".susercontent.com/file/"]')
+      ?.getAttribute("href") ||
+    (pic?.getAttribute("src") || "").trim();
   return {
     price,
     name: title.slice(0, 130),
@@ -129,4 +150,52 @@ export function copiedProduct(plain, rich) {
         ? image
         : "",
   };
+}
+
+export function listingTitle(link) {
+  if (!supportsAutofill(link)) return "";
+  const url = new URL(link);
+  let slug = "";
+  if (/^(www\.|m\.)?tokopedia\.com$/.test(url.hostname))
+    slug = url.pathname.match(/^\/[^/]+\/([^/]+)\/?$/)?.[1] || "";
+  if (/^(www\.)?shopee\.co\.id$/.test(url.hostname))
+    slug = url.pathname.match(/^\/(.+)-i\.\d+\.\d+\/?$/)?.[1] || "";
+  if (/^(www\.)?toco\.id$/.test(url.hostname))
+    slug =
+      url.pathname.match(/^\/listing\/([^/]+?)(?:-\d{10,}-\w+)?\/?$/)?.[1] ||
+      "";
+  try {
+    return decodeURIComponent(slug)
+      .replace(/[-_+]+/g, " ")
+      .trim()
+      .replace(/\b(?:rtx|gtx|rx|ssd|gb|pcie|nvidia|ddr\d|nvme)\b/gi, (w) =>
+        w.toUpperCase(),
+      )
+      .slice(0, 130);
+  } catch {
+    return "";
+  }
+}
+export function productLink(text) {
+  const link = text.match(/https:\/\/[^\s<>"']+/i)?.[0];
+  if (!link || !supportsAutofill(link)) return "";
+  const url = new URL(link);
+  if (/^(?:www\.|m\.)?(?:tokopedia\.com|shopee\.co\.id)$/.test(url.hostname)) {
+    for (const key of [...url.searchParams.keys()]) {
+      if (
+        /^(?:utm_|extParam$|spm$|sp_atk$|xptdk$|t_id$|t_st$|t_pp$|uls_trackid$|share_channel$)/i.test(
+          key,
+        )
+      )
+        url.searchParams.delete(key);
+    }
+  }
+  return url.href;
+}
+export function backgroundPhoto(style) {
+  return (
+    style?.match(
+      /background-image:\s*url\(["']?(https:\/\/[a-z0-9.-]+\.(?:tokopedia-static\.net|susercontent\.com)\/[^'")\s]+)/i,
+    )?.[1] || ""
+  );
 }

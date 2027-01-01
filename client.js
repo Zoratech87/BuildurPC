@@ -1,3 +1,4 @@
+import { tr } from "./preferences.js";
 const pages = import.meta.env.MODE === "pages";
 const endpoint = window.BUILDURPC_API?.trim();
 export const currentPath = () =>
@@ -5,17 +6,74 @@ export const currentPath = () =>
 export const hrefFor = (path) => (pages ? "#" + path : path);
 export const asset = (path) =>
   import.meta.env.BASE_URL + path.replace(/^\//, "");
-
+let version = 0;
+function message(code, path) {
+  const admin = {
+    ADMIN_DISABLED: tr(
+      "Set ADMIN_PASSWORD in Apps Script properties first.",
+      "Atur ADMIN_PASSWORD di properti Apps Script terlebih dahulu.",
+    ),
+    ADMIN_LIMIT: tr(
+      "Try again in five minutes.",
+      "Coba lagi dalam lima menit.",
+    ),
+    ADMIN_DENIED: tr(
+      "Invalid username or password.",
+      "Nama pengguna atau kata sandi salah.",
+    ),
+    ADMIN_SESSION: tr(
+      "Session expired. Sign in again.",
+      "Sesi berakhir. Masuk kembali.",
+    ),
+    ADMIN_NOT_FOUND: tr(
+      "Build no longer exists. Refresh the page.",
+      "Rakitan sudah tidak ada. Muat ulang halaman.",
+    ),
+  };
+  if (Object.hasOwn(admin, code)) return admin[code];
+  if (path === "product")
+    return tr(
+      "Product data unavailable. Paste the store details or fill in manually.",
+      "Data produk tidak tersedia. Tempel data dari toko atau isi manual.",
+    );
+  if (/Terlalu banyak/.test(code))
+    return tr("Too many requests. Try again in one minute.", code);
+  if (/Server sibuk/.test(code))
+    return tr("Server busy. Please try again.", code);
+  if (/Periksa kembali/.test(code))
+    return tr(
+      "Check build details and URLs (750 characters per product URL).",
+      code,
+    );
+  return tr(
+    "Unable to access build data. Check the Apps Script deployment.",
+    "Gagal mengakses data rakitan. Periksa deployment Apps Script.",
+  );
+}
 export async function api(path, data, signal) {
-  if (pages && !endpoint) {
-    throw Error("Alamat Apps Script belum diatur di config.js.");
-  }
   if (
-    endpoint &&
-    !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint)
-  ) {
-    throw Error("Gunakan URL Web App Apps Script yang diakhiri /exec.");
-  }
+    (pages || endpoint) &&
+    !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(
+      endpoint || "",
+    )
+  )
+    throw Error(
+      tr(
+        "Configure a valid Apps Script /exec URL.",
+        "Atur URL /exec Apps Script yang valid.",
+      ),
+    );
+  if (
+    (["login", "delete", "logout"].includes(path) ||
+      (endpoint && data?.wattlab)) &&
+    version < 2
+  )
+    throw Error(
+      tr(
+        "This feature needs the updated Apps Script deployment.",
+        "Fitur ini memerlukan deployment Apps Script terbaru.",
+      ),
+    );
   const options = {
     signal,
     credentials: "omit",
@@ -23,8 +81,8 @@ export async function api(path, data, signal) {
     cache: "no-store",
   };
   if (data) {
-    // Apps Script ContentService redirects the response and does not implement OPTIONS.
     options.method = "POST";
+    // text/plain avoids CORS preflight on Apps Script ContentService.
     options.headers = {
       "Content-Type": endpoint
         ? "text/plain;charset=UTF-8"
@@ -34,16 +92,19 @@ export async function api(path, data, signal) {
   }
   const res = await fetch(endpoint || "/api/" + path, options).catch(() => {
     throw Error(
-      endpoint
-        ? "Tidak bisa mengakses Apps Script. Periksa koneksi, URL /exec dan izin Anyone."
-        : "Tidak dapat menghubungi server.",
+      tr(
+        "Connection failed. Check the network and Apps Script access.",
+        "Koneksi gagal. Periksa jaringan dan akses Apps Script.",
+      ),
     );
   });
-  const body = await res.json().catch(() => ({
-    error: "Respons tidak valid. Periksa URL dan izin akses aplikasi.",
-  }));
-  if (!res.ok || body?.error) throw Error(body?.error || "Permintaan gagal.");
-  if (path === "builds" && (data ? !body?.id : !Array.isArray(body?.builds)))
-    throw Error("Format respons rakitan tidak sesuai.");
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || body.error)
+    throw Error(message(body?.error || "", path));
+  if (path === "builds") {
+    if (data ? !body.id : !Array.isArray(body.builds))
+      throw Error(message("", path));
+    if (!data) version = body.apiVersion || 0;
+  }
   return body;
 }

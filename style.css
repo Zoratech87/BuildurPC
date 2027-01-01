@@ -997,3 +997,280 @@ fieldset {
   display: block;
   margin: 8px 0;
 }
+
+/* Preferences, search and moderation */
+:root {
+  --panel: #fff;
+  --hover: #eef1e9;
+}
+.bar {
+  gap: 32px;
+}
+.preferences,
+.lang,
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.preferences {
+  margin-left: auto;
+}
+.lang {
+  font-size: 12px;
+  gap: 0;
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.lang span {
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+.lang .chosen {
+  background: #20231d;
+  color: white;
+}
+.bar .primary {
+  margin-left: 0;
+}
+.watt img {
+  width: 22px;
+  height: 22px;
+  background: #171a16;
+  padding: 3px;
+  border-radius: 6px;
+}
+.pager {
+  margin: 30px auto 0;
+  justify-content: center;
+  gap: 20px;
+}
+.pager button {
+  height: 38px;
+  padding: 0 11px;
+}
+.admin {
+  margin: 42px auto;
+  max-width: 780px;
+}
+.admin.login {
+  max-width: 420px;
+}
+.admin form {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+}
+.admin input[type="search"] {
+  margin-top: 20px;
+}
+.combo,
+.combo-field {
+  position: relative;
+}
+.combo-field {
+  margin-top: 8px;
+}
+.combo-field input {
+  padding-left: 32px;
+}
+.combo-field svg {
+  position: absolute;
+  left: 9px;
+  top: 13px;
+  color: var(--muted);
+  width: 16px;
+  pointer-events: none;
+}
+.suggestions {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  background: var(--panel);
+  width: 100%;
+  max-height: min(180px, 28vh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 8px 25px #0002;
+  overscroll-behavior: contain;
+}
+.suggestions button,
+.suggestions small {
+  padding: 11px;
+  text-align: left;
+  width: 100%;
+  justify-content: start;
+  white-space: normal;
+}
+.suggestions button:hover,
+.suggestions [aria-selected="true"] {
+  background: var(--hover);
+}
+.suggestions small {
+  display: block;
+}
+@media (max-width: 940px) {
+  .bar {
+    gap: 14px;
+  }
+  .bar nav {
+    gap: 16px;
+  }
+  .bar .primary {
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 830px) {
+  .brand {
+    font-size: 20px;
+  }
+  .bar nav {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .bar .primary {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    gap: 7px;
+  }
+  .bar nav {
+    gap: 19px;
+  }
+  .preferences {
+    gap: 3px;
+  }
+  .lang span {
+    padding: 4px 5px;
+  }
+}
+@media (max-width: 480px) {
+  .bar .primary {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 37px;
+    height: 37px;
+  }
+  .panel .grid {
+    column-gap: 10px;
+  }
+  .combo-field input {
+    padding-left: 26px;
+    font-size: 12px;
+  }
+  .combo-field svg {
+    left: 6px;
+  }
+}
+@media (max-width: 360px) {
+  .bar nav {
+    gap: 11px;
+  }
+  .bar nav .watt svg {
+    display: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #10120f;
+  color: #eff2ec;
+  --panel: #1c201b;
+  --hover: #30372c;
+  --border: #394037;
+  --muted: #b4bcad;
+}
+[data-theme="dark"]
+  :is(
+    header,
+    dialog,
+    .card,
+    .box,
+    .summary,
+    fieldset,
+    .secondary,
+    .sort,
+    .cats button,
+    .search,
+    input,
+    select,
+    .counter,
+    .thumb,
+    kbd,
+    .save,
+    .add
+  ) {
+  background: var(--panel);
+  border-color: var(--border);
+  color: inherit;
+}
+[data-theme="dark"] :is(.foot, .row, .mini, .summary .save) {
+  border-color: var(--border);
+}
+[data-theme="dark"] :is(.back, nav a, .spec, .spec svg, .foot, .hero p) {
+  color: var(--muted);
+}
+[data-theme="dark"] :is(.current, nav a:hover, .back:hover) {
+  color: white;
+}
+[data-theme="dark"]
+  :is(
+    .price,
+    .store,
+    .box .watt,
+    .full .watt,
+    .pad .watt,
+    .product-paste summary
+  ) {
+  color: var(--lime);
+}
+[data-theme="dark"] :is(.cats .active, .lang .chosen, .save.saved, .accent) {
+  background: var(--lime);
+  color: #15190d;
+}
+[data-theme="dark"]
+  :is(
+    .secondary:hover,
+    .cats button:not(.active):hover,
+    .square:not(.saved):hover,
+    .sort:hover
+  ) {
+  background: var(--hover);
+}
+[data-theme="dark"] .hero {
+  background: linear-gradient(110deg, #1c2119, #29321e);
+  border-color: #39462d;
+}
+[data-theme="dark"] .hero:before {
+  opacity: 0.85;
+  filter: brightness(2);
+}
+[data-theme="dark"] .hero img {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg);
+}
+[data-theme="dark"] .search {
+  background: #111510;
+}
+[data-theme="dark"] .search input {
+  background: transparent;
+}
+[data-theme="dark"] .error {
+  color: #ff9786;
+}
+[data-theme="dark"] input::placeholder {
+  color: #98a092;
+}
+
+[data-theme="dark"] .cover.fallback {
+  filter: invert(1) hue-rotate(180deg);
+  background: #e7ebe9;
+}
+[data-theme="dark"] .bar nav a.current {
+  color: white;
+}

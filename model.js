@@ -1,3 +1,5 @@
+import { rank } from "./hardware.js";
+export { tiers, rank } from "./hardware.js";
 export const categories = ["Gaming", "Produktivitas", "Editing", "Streaming"];
 export const types = [
   "CPU",
@@ -22,61 +24,6 @@ export const ram = (b) =>
   b.parts.filter((p) => p.type === "RAM").reduce((n, p) => n + p.gb * p.qty, 0);
 export const money = (n) => "Rp" + Number(n).toLocaleString("id-ID");
 export const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-// Approximate tiers for common desktop models, never infer a rank for an unknown model.
-export const tiers = {
-  CPU: [
-    "Ryzen 3 3200G",
-    "i3-10100F",
-    "Ryzen 5 3600",
-    "i3-12100F",
-    "Ryzen 5 5500",
-    "Ryzen 5 5600",
-    "i5-12400F",
-    "Ryzen 7 5700X",
-    "i5-13400F",
-    "Ryzen 5 7500F",
-    "Ryzen 5 7600",
-    "Ryzen 5 7600X",
-    "i5-13600K",
-    "i5-14600K",
-    "Ryzen 7 7700",
-    "Ryzen 7 7700X",
-    "i7-13700K",
-    "i7-14700K",
-    "Ryzen 7 7800X3D",
-    "Ryzen 7 9800X3D",
-  ],
-  GPU: [
-    "GTX 1050 Ti",
-    "GTX 1650",
-    "GTX 1660 Super",
-    "RTX 3050",
-    "RTX 2060",
-    "RX 6600",
-    "RTX 3060",
-    "RX 6600 XT",
-    "RTX 4060",
-    "RX 7600",
-    "RTX 3060 Ti",
-    "RTX 3070",
-    "RTX 4060 Ti",
-    "RX 7700 XT",
-    "RTX 4070",
-    "RX 7800 XT",
-    "RTX 4070 Super",
-    "RTX 4070 Ti",
-    "RTX 5070",
-    "RTX 4080",
-    "RTX 4080 Super",
-    "RTX 5080",
-    "RTX 4090",
-    "RTX 5090",
-  ],
-};
-export function rank(type, name) {
-  const s = clean(name);
-  return tiers[type].findLastIndex((item) => s.includes(clean(item)));
-}
 export function matches(b, f) {
   const cost = total(b);
   if (
@@ -92,7 +39,8 @@ export function matches(b, f) {
   for (const t of ["CPU", "GPU"])
     if (
       f[t] &&
-      !b.parts.some((p) => p.type === t && rank(t, p.name) >= rank(t, f[t]))
+      (rank(t, f[t]) < 0 ||
+        !b.parts.some((p) => p.type === t && rank(t, p.name) >= rank(t, f[t])))
     )
       return false;
   const hay = clean(
@@ -112,4 +60,20 @@ export function matches(b, f) {
       " ",
     );
   return query.split(/\s+/).every((word) => hay.includes(clean(word)));
+}
+
+export function validWattlab(value) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return (
+      value.length <= 16000 &&
+      /^https:\/\/zoratech87\.github\.io\/Wattlab\/(?:index\.html)?\?[^\s\\]+$/.test(
+        value,
+      ) &&
+      Boolean(url.searchParams.get("build"))
+    );
+  } catch {
+    return false;
+  }
 }

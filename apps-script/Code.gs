@@ -12,6 +12,7 @@ const HEAD = [
   "Total Rp",
   "RAM GB",
   "Komponen JSON",
+  "WattLab",
 ];
 const CATEGORIES = ["Gaming", "Produktivitas", "Editing", "Streaming"];
 const TYPES = [
@@ -36,6 +37,15 @@ function setup() {
   if (!tab.getLastRow()) {
     tab.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight("bold");
     tab.setFrozenRows(1);
+  }
+  const header = tab.getRange(1, 1, 1, HEAD.length).getValues()[0];
+  if (
+    !header[11] &&
+    JSON.stringify(header.slice(0, 11)) === JSON.stringify(HEAD.slice(0, 11))
+  ) {
+    if (!tab.getRange(1, 12, tab.getLastRow(), 1).isBlank())
+      throw Error("Kolom L tidak kosong.");
+    tab.getRange(1, 12).setValue("WattLab");
   }
   checkHeader_(tab);
   PropertiesService.getScriptProperties().setProperties({
@@ -115,6 +125,7 @@ function validate_(b) {
   if (JSON.stringify(parts).length >= 49000)
     throw Error("Data terlalu panjang.");
   return {
+    wattlab: wattlab_(b.wattlab),
     title: text_(b.title, 65),
     author: text_(b.author, 36),
     categories: b.categories,
@@ -142,13 +153,14 @@ function doGet() {
           watts: r[6],
           cover: r[7],
           parts: JSON.parse(r[10]),
+          wattlab: r[11],
         });
         builds.push({ ...b, id: String(r[0]), date: r[1] });
       } catch (e) {
         console.warn("Baris tidak valid pada tab BuildurPC.");
       }
     });
-    return json_({ demo: false, builds });
+    return json_({ demo: false, builds, apiVersion: 2 });
   } catch (e) {
     return json_({
       error:
@@ -179,10 +191,78 @@ function append_(b) {
     cost,
     ram,
     JSON.stringify(b.parts),
+    b.wattlab,
   ];
   tab.appendRow(row);
   SpreadsheetApp.flush();
   return { ...b, id, date };
+}
+
+// Private server-side configuration only. Set ADMIN_PASSWORD in Script Properties.
+// Tokens live only in the script cache and the current admin tab's memory.
+function admin_(action, data, cache) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const password = props.ADMIN_PASSWORD;
+  if (!password) return json_({ error: "ADMIN_DISABLED" });
+  if (action === "login") {
+    const attempts = Number(cache.get("loginFailures") || 0);
+    if (attempts >= 5) return json_({ error: "ADMIN_LIMIT" });
+    const candidate = typeof data.password === "string" ? data.password : "";
+    const expected = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      password,
+      Utilities.Charset.UTF_8,
+    );
+    const received = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      candidate,
+      Utilities.Charset.UTF_8,
+    );
+    let mismatch = 0;
+    for (let i = 0; i < expected.length; i++)
+      mismatch |= expected[i] ^ received[i];
+    if (data.username !== "admin" || mismatch !== 0) {
+      cache.put("loginFailures", String(attempts + 1), 300);
+      return json_({ error: "ADMIN_DENIED" });
+    }
+    cache.remove("loginFailures");
+    const token = Utilities.getUuid() + Utilities.getUuid();
+    cache.put("adminSession", token, 900);
+    return json_({ token });
+  }
+  const active = cache.get("adminSession");
+  if (!active || typeof data.token !== "string" || active !== data.token)
+    return json_({ error: "ADMIN_SESSION" });
+  if (action === "logout") {
+    cache.remove("adminSession");
+    return json_({ ok: true });
+  }
+  if (
+    action !== "delete" ||
+    typeof data.id !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(data.id)
+  )
+    return json_({ error: "ADMIN_DENIED" });
+  const tab = sheet_();
+  const n = tab.getLastRow() - 1;
+  const ids = n > 0 ? tab.getRange(2, 1, n, 1).getValues() : [];
+  const index = ids.findIndex((r) => String(r[0]) === data.id);
+  if (index < 0) return json_({ error: "ADMIN_NOT_FOUND" });
+  tab.deleteRow(index + 2);
+  SpreadsheetApp.flush();
+  return json_({ deleted: data.id });
+}
+
+function wattlab_(value) {
+  if (value == null || value === "") return "";
+  const url = text_(value, 16000, false);
+  if (
+    !/^https:\/\/zoratech87\.github\.io\/Wattlab\/(?:index\.html)?\?(?:[^#\s\\]*&)?build=[^&#\s\\]+(?:[&#][^\s\\]*)?$/.test(
+      url,
+    )
+  )
+    throw Error("Invalid WattLab URL");
+  return url;
 }
 
 function doPost(e) {
@@ -191,7 +271,11 @@ function doPost(e) {
     if (e.postData.contents.length > 80000) throw Error();
     request = JSON.parse(e.postData.contents);
     if (request.action === "builds") request.data = validate_(request.data);
-    else if (request.action !== "product") throw Error();
+    else if (
+      !["product", "login", "logout", "delete"].includes(request.action) ||
+      !request.data
+    )
+      throw Error();
   } catch (err) {
     return json_({ error: "Periksa kembali data rakitan dan URL produk." });
   }
@@ -201,6 +285,8 @@ function doPost(e) {
   try {
     // Apps Script does not expose a reliable caller IP. Limit bursts across the app.
     const cache = CacheService.getScriptCache();
+    if (["login", "logout", "delete"].includes(request.action))
+      return admin_(request.action, request.data, cache);
     const key = request.action + Math.floor(Date.now() / 60000);
     const count = Number(cache.get(key) || 0);
     if (count >= 30)
@@ -231,6 +317,10 @@ function product_(url) {
     "m.tokopedia.com",
     "tokopedia.link",
     "tk.tokopedia.com",
+    "shopee.co.id",
+    "www.shopee.co.id",
+    "s.shopee.co.id",
+    "shope.ee",
     "toco.id",
     "www.toco.id",
   ];
@@ -240,13 +330,17 @@ function product_(url) {
     const res = UrlFetchApp.fetch(url, {
       followRedirects: false,
       muteHttpExceptions: true,
-      headers: { Accept: "text/html" },
+      headers: { Accept: "text/html", "Accept-Language": "id-ID" },
     });
     const status = res.getResponseCode();
     if (status >= 300 && status < 400) {
       const h = res.getHeaders();
       const dest = h.Location || h.location;
-      url = /^\/(?!\/)/.test(dest) ? "https://" + host[1] + dest : dest;
+      url = /^\/\//.test(dest)
+        ? "https:" + dest
+        : /^\//.test(dest)
+          ? "https://" + host[1] + dest
+          : dest;
       continue;
     }
     if (status !== 200) throw Error();
@@ -257,7 +351,10 @@ function product_(url) {
 
 // Fallback for product details rendered in the HTML returned by the store.
 function mainFields_(html) {
-  const page = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+  const page = html.replace(
+    /<(script|style|s|del|strike)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    "",
+  );
   const decode = (s) =>
     (s || "")
       .replace(/&quot;/gi, '"')
@@ -311,31 +408,57 @@ function mainFields_(html) {
       .replace(/\s+dari\s+.+\s+Tokopedia$/i, "");
     break;
   }
-  const title = page.match(/<h1\b[^>]*>([^<]{1,250})<\/h1>/i);
+  if (!image) {
+    const css = decode(
+      page.match(/background-image:\s*url\(([^)]{1,1024})\)/i)?.[1],
+    ).replace(/['"]/g, "");
+    const shopeeImg = page.match(
+      /<img\b[^>]*\ssrc=["'](https:\/\/[\w.-]+\.susercontent\.com\/file\/[^"']+)["']/i,
+    )?.[1];
+    const shopee = page.match(
+      /<link\b(?=[^>]*\bas=["']image["'])[^>]*\shref=["'](https:\/\/[\w.-]+\.susercontent\.com\/file\/[^"']+)["']/i,
+    )?.[1];
+    const fallback =
+      /^https:\/\/[\w.-]+\.(?:tokopedia-static\.net|susercontent\.com)\//i.test(
+        css,
+      )
+        ? css
+        : decode(shopee || shopeeImg);
+    if (fallback && fallback.length <= 750) image = link_(fallback);
+  }
+  const title = page.match(/<h1\b[^>]*>([\s\S]{1,1500}?)<\/h1>/i);
   const isToco = /^https:\/\/pix\.toco\.id\//i.test(image);
-  let tocoAmount = "";
-  if (isToco && title) {
+  let listingAmount = "";
+  if (title) {
     const offset = title.index + title[0].length;
     const region = decode(
       page.slice(offset, offset + 4000).replace(/<[^>]*>/g, " "),
     )
       .trim()
       .slice(0, 300)
-      .split(/subtotal|ongkir|cicilan|kondisi|stok|deskripsi/i)[0];
-    const values = region.match(/Rp\.?\s*[\d.]+(?:,00)?/gi) || [];
+      .split(
+        /subtotal|ongkir|cicilan|kondisi|stok|deskripsi|voucher|potongan|pengiriman|installment|shipping|\d+x\s*Rp/i,
+      )[0];
+    const values =
+      region.match(/Rp\.?\s*[\d.]+(?:,00)?(?![\d.]|rb|jt|k\b)/gi) || [];
     if (
       values.length === 1 &&
       /^Rp\.?\s*(\d{1,3}(?:\.\d{3})+|\d{1,9})(?:,00)?$/i.test(values[0])
     )
-      tocoAmount = values[0];
+      listingAmount = values[0];
   }
   const priceTag = page.match(
     /<(?:div|span|p|strong|b)\b[^>]*\s(?:data-testid=["']lblPDPDetailProductPrice["']|itemprop=["']price["']|class=["']price["'])[^>]*>(?:\s*<span\b[^>]*>)?\s*(Rp\.?(?:\s|&nbsp;)*[\d.]+(?:,00)?)\s*</i,
   );
   return {
-    name: title ? decode(title[1]).trim() : alt,
+    name: title
+      ? decode(title[1].replace(/<[^>]*>/g, " "))
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/^Star(?=\s|[A-Z]{2})\s*/, "")
+      : alt,
     image,
-    amount: priceTag ? decode(priceTag[1]) : tocoAmount,
+    amount: priceTag ? decode(priceTag[1]) : listingAmount,
     isToco,
   };
 }
@@ -385,13 +508,13 @@ function parseProduct_(html) {
   const price = currency === "IDR" && /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
   const src = fields.isToco
     ? fields.image
-    : [].concat(product.image)[0] || meta["og:image"] || "";
+    : [].concat(product.image)[0] || fields.image || meta["og:image"] || "";
   let image = "";
   try {
     image = link_(src.url || src);
   } catch (e) {}
   if (!image) image = fields.image;
-  if (!price && !image) throw Error();
+  if (!price && !image && !product.name) throw Error();
   return {
     price,
     image,

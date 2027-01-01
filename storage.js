@@ -1,7 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import { mkdir, readFile, appendFile } from "node:fs/promises";
 import { z } from "zod";
-import { types, categories, total, ram } from "./model.js";
+import { types, categories, total, ram, validWattlab } from "./model.js";
 import { demo } from "./demo.js";
 const label = z.string().trim().min(1);
 const link = z
@@ -20,6 +20,7 @@ const item = z
   .refine((p) => p.type !== "RAM" || p.gb > 0);
 export const build = z
   .object({
+    wattlab: z.string().max(16000).refine(validWattlab).default(""),
     title: label.max(65),
     author: label.max(36),
     games: z.string().trim().max(200),
@@ -41,6 +42,7 @@ const columns = [
   "Total Rp",
   "RAM GB",
   "Komponen JSON",
+  "WattLab",
 ];
 const toRow = (b) => [
   b.id,
@@ -54,6 +56,7 @@ const toRow = (b) => [
   total(b),
   ram(b),
   JSON.stringify(b.parts),
+  b.wattlab || "",
 ];
 function fromRow([
   id,
@@ -67,6 +70,7 @@ function fromRow([
   ,
   ,
   parts,
+  wattlab,
 ]) {
   const b = build.parse({
     title,
@@ -76,6 +80,7 @@ function fromRow([
     watts: Number(watts),
     cover,
     parts: JSON.parse(parts),
+    wattlab,
   });
   return { ...b, id, date };
 }
@@ -97,7 +102,7 @@ export function sheets(
         timeout: 15000,
       })
     ).data;
-  const range = "/values/BuildurPC!A1:K";
+  const range = "/values/BuildurPC!A1:L";
   async function init() {
     const { sheets } = await request("?fields=sheets(properties(title))");
     if (!sheets.some((s) => s.properties.title === "BuildurPC")) {
@@ -112,7 +117,17 @@ export function sheets(
         { values: [columns] },
         "PUT",
       );
-    else if (JSON.stringify(values[0]) !== JSON.stringify(columns))
+    else if (
+      JSON.stringify(values[0]) === JSON.stringify(columns.slice(0, -1))
+    ) {
+      const existing = await request("/values/BuildurPC!L:L");
+      if (existing.values?.length) throw Error("Kolom L tidak kosong");
+      await request(
+        "/values/BuildurPC!L1?valueInputOption=RAW",
+        { values: [["WattLab"]] },
+        "PUT",
+      );
+    } else if (JSON.stringify(values[0]) !== JSON.stringify(columns))
       throw Error("Format header BuildurPC tidak sesuai");
   }
   let ready,
@@ -128,7 +143,7 @@ export function sheets(
       await ensure();
       if (Date.now() >= expires) {
         const { values = [] } = await request(
-          "/values/BuildurPC!A2:K?valueRenderOption=UNFORMATTED_VALUE",
+          "/values/BuildurPC!A2:L?valueRenderOption=UNFORMATTED_VALUE",
         );
         cache = values
           .filter((row) => row[0])

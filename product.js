@@ -1,7 +1,8 @@
 import {
   supportsAutofill,
   tocoPhoto,
-  tocoPrice,
+  listingPrice,
+  backgroundPhoto,
   rupiah,
   priceSelector,
   imageSelector,
@@ -38,6 +39,7 @@ export function extract(html, base) {
     .replace(/[.,\s]/g, "");
   const selected = $('img[alt="selected photo"]').first();
   const photo = tocoPhoto(selected.attr("src"), selected.attr("srcset"));
+  $("script,style,del,s,strike").remove();
   const heading = $("h1").first().text().trim();
   const price =
     currency !== "IDR"
@@ -45,12 +47,21 @@ export function extract(html, base) {
       : /^\d{1,9}$/.test(amount)
         ? Number(amount)
         : rupiah($(priceSelector).first().text()) ||
-          (photo && heading
-            ? tocoPrice($("body").text().split(heading).at(-1))
+          (heading
+            ? listingPrice($("body").text().split(heading)[1] || "")
             : 0);
   const mainImage = $(imageSelector).first();
   const src =
-    photo || [p.image].flat()[0] || meta("og:image") || mainImage.attr("src");
+    photo ||
+    [p.image].flat()[0] ||
+    backgroundPhoto(
+      $('.magnifier,[style*="susercontent.com/file/"]').first().attr("style"),
+    ) ||
+    $('link[as="image"][href*=".susercontent.com/file/"]')
+      .first()
+      .attr("href") ||
+    mainImage.attr("src") ||
+    meta("og:image");
   let image = "";
   if (src)
     try {
@@ -60,7 +71,7 @@ export function extract(html, base) {
   const name = String(
     p.name ||
       meta("og:title") ||
-      heading ||
+      heading.replace(/^Star(?=\s|[A-Z]{2})\s*/, "") ||
       imageName(mainImage.attr("alt") || ""),
   ).slice(0, 130);
   return { name, price, image };

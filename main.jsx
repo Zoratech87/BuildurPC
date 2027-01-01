@@ -1,4 +1,12 @@
-import { copiedProduct, rupiah, supportsAutofill } from "./product-fields.js";
+import { Admin, Pagination, Preferences, HardwareSearch } from "./widgets.jsx";
+import { tr, display } from "./preferences.js";
+import {
+  productLink,
+  listingTitle,
+  copiedProduct,
+  rupiah,
+  supportsAutofill,
+} from "./product-fields.js";
 import { api, currentPath, hrefFor, asset } from "./client.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -42,7 +50,7 @@ import {
   ram,
   money,
   matches,
-  tiers,
+  validWattlab,
 } from "./model";
 const wattlab = "https://zoratech87.github.io/Wattlab/";
 const cats = ["Semua", ...categories],
@@ -80,19 +88,21 @@ function Link({ href, children, ...props }) {
     </a>
   );
 }
-function Watt() {
+function Watt({ report }) {
   return (
     <a
       className="watt"
-      href={wattlab}
+      href={report || wattlab}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <Zap size={17} /> Kalkulator Daya <ArrowUpRight size={15} />
+      <img src={asset("wattlab.svg")} alt="" />{" "}
+      {report ? tr("View WattLab report", "Lihat hasil WattLab") : "WattLab"}{" "}
+      <ArrowUpRight size={15} />
     </a>
   );
 }
-function Header({ saved }) {
+function Header({ saved, refresh }) {
   return (
     <header>
       <div className="wrap bar">
@@ -102,16 +112,21 @@ function Header({ saved }) {
         </Link>
         <nav>
           <Link className={!saved ? "current" : ""} href="/">
-            Jelajahi
+            {tr("Explore", "Jelajahi")}
           </Link>
           <Link className={saved ? "current" : ""} href="/tersimpan">
             <Bookmark size={17} />
-            Tersimpan
+            {tr("Saved", "Tersimpan")}
           </Link>
           <Watt />
         </nav>
-        <Link href="/buat" className="primary">
-          <Plus /> Buat Rakitan
+        <Preferences refresh={refresh} />
+        <Link
+          href="/buat"
+          aria-label={tr("Create Build", "Buat Rakitan")}
+          className="primary"
+        >
+          <Plus /> {tr("Create Build", "Buat Rakitan")}
         </Link>
       </div>
     </header>
@@ -158,7 +173,11 @@ function Save({ b, saved, toggle }) {
   return (
     <button
       className={"square save " + (on ? "saved" : "")}
-      aria-label={on ? "Hapus dari tersimpan" : "Simpan rakitan"}
+      aria-label={
+        on
+          ? tr("Remove from saved", "Hapus dari tersimpan")
+          : tr("Save build", "Simpan rakitan")
+      }
       aria-pressed={on}
       onClick={() => toggle(b.id)}
     >
@@ -206,7 +225,7 @@ function Card({ b, ...actions }) {
           <Author b={b} />
           <button
             className="square"
-            aria-label="Bagikan"
+            aria-label={tr("Share", "Bagikan")}
             onClick={() => actions.share(b)}
           >
             <Share2 />
@@ -234,7 +253,11 @@ function Modal({ title, close, children }) {
       <div className="panel">
         <div className="between">
           <h2>{title}</h2>
-          <button className="square" onClick={close} aria-label="Tutup">
+          <button
+            className="square"
+            onClick={close}
+            aria-label={tr("Close", "Tutup")}
+          >
             <X />
           </button>
         </div>
@@ -247,7 +270,7 @@ function Sharing({ b, close }) {
   const [copied, set] = useState(false);
   const url = new URL(hrefFor("/r/" + b.id), location.href).href;
   return (
-    <Modal title="Bagikan rakitan" close={close}>
+    <Modal title={tr("Share build", "Bagikan rakitan")} close={close}>
       <p>
         {b.title} · {money(total(b))}
       </p>
@@ -268,12 +291,12 @@ function Sharing({ b, close }) {
           {copied ? (
             <>
               <Check />
-              Tersalin
+              {tr("Copied", "Tersalin")}
             </>
           ) : (
             <>
               <Copy />
-              Salin
+              {tr("Copy", "Salin")}
             </>
           )}
         </button>
@@ -283,6 +306,7 @@ function Sharing({ b, close }) {
 }
 function Filters({ f, set, close, builds }) {
   const [draft, update] = useState(f);
+  const [reset, resetFields] = useState(0);
   function field(k) {
     return {
       value: draft[k],
@@ -293,7 +317,7 @@ function Filters({ f, set, close, builds }) {
     (draft.max && +draft.max < +draft.min) ||
     (draft.high && +draft.high < +draft.low);
   return (
-    <Modal title="Filter rakitan" close={close}>
+    <Modal title={tr("Filter builds", "Filter rakitan")} close={close}>
       <form
         className="grid"
         onSubmit={(e) => {
@@ -303,21 +327,25 @@ function Filters({ f, set, close, builds }) {
         }}
       >
         <label>
-          Harga minimum (Rp)
+          {tr("Min. price (Rp)", "Harga minimum (Rp)")}
           <input type="number" min="0" placeholder="0" {...field("min")} />
         </label>
         <label>
-          Harga maksimum (Rp)
+          {tr("Max. price (Rp)", "Harga maksimum (Rp)")}
           <input
             type="number"
             min="0"
-            placeholder="Tanpa batas"
+            placeholder={tr("No limit", "Tanpa batas")}
             {...field("max")}
           />
         </label>
         <label>
           Game
-          <input placeholder="Mis. Valorant" list="games" {...field("game")} />
+          <input
+            placeholder={tr("e.g. Valorant", "Mis. Valorant")}
+            list="games"
+            {...field("game")}
+          />
           <datalist id="games">
             {[
               ...new Set(
@@ -329,39 +357,38 @@ function Filters({ f, set, close, builds }) {
           </datalist>
         </label>
         <label>
-          RAM minimum (GB)
+          {tr("Minimum RAM (GB)", "RAM minimum (GB)")}
           <input
             type="number"
             min="0"
-            placeholder="Mis. 16"
+            placeholder={tr("e.g. 16", "Mis. 16")}
             {...field("ram")}
           />
         </label>
         {["CPU", "GPU"].map((t) => (
-          <label key={t}>
-            {t} minimum
-            <select {...field(t)}>
-              <option value="">Semua</option>
-              {tiers[t].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
+          <HardwareSearch
+            key={t + reset}
+            type={t}
+            value={draft[t]}
+            select={(x) => update((prev) => ({ ...prev, [t]: x }))}
+          />
         ))}
         <small className="full">
-          Urutan performa CPU dan GPU bersifat perkiraan. Model yang belum
-          terdaftar tidak muncul saat filter minimum terkait aktif.
+          {tr(
+            "Performance tiers are approximate. Unlisted models are excluded when a minimum is set.",
+            "Urutan performa CPU dan GPU bersifat perkiraan. Model yang belum terdaftar tidak muncul saat filter minimum terkait aktif.",
+          )}
         </small>
         <label>
-          Daya minimum (W)
+          {tr("Min. power (W)", "Daya minimum (W)")}
           <input type="number" min="0" placeholder="0" {...field("low")} />
         </label>
         <label>
-          Daya maksimum (W)
+          {tr("Max. power (W)", "Daya maksimum (W)")}
           <input
             type="number"
             min="0"
-            placeholder="Tanpa batas"
+            placeholder={tr("No limit", "Tanpa batas")}
             {...field("high")}
           />
         </label>
@@ -370,19 +397,26 @@ function Filters({ f, set, close, builds }) {
         </div>
         {invalid ? (
           <small className="full error">
-            Maksimum harus lebih besar atau sama dengan minimum.
+            {tr(
+              "The maximum must be at least the minimum.",
+              "Maksimum harus lebih besar atau sama dengan minimum.",
+            )}
           </small>
         ) : null}
         <div className="between full">
           <button
             type="button"
             className="secondary"
-            onClick={() => update({ ...empty, q: f.q, category: f.category })}
+            onClick={() => {
+              resetFields(reset + 1);
+              update({ ...empty, q: f.q, category: f.category });
+            }}
           >
             Reset
           </button>
           <button disabled={!!invalid} className="primary">
-            Tampilkan {builds.filter((b) => matches(b, draft)).length} rakitan
+            {tr("Show results", "Tampilkan hasil")} (
+            {builds.filter((b) => matches(b, draft)).length})
           </button>
         </div>
       </form>
@@ -391,6 +425,9 @@ function Filters({ f, set, close, builds }) {
 }
 function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
   const [filters, open] = useState(false);
+  const [current, turn] = useState(1);
+  const toolbar = useRef();
+  useEffect(() => turn(1), [f, sort, bookmarks]);
   const input = useRef();
   useEffect(() => {
     const fn = (e) => {
@@ -410,6 +447,8 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
     (k) => !["category", "q"].includes(k) && f[k],
   ).length;
   const list = builds.filter((b) => matches(b, f));
+  const pages = Math.ceil(list.length / 10),
+    page = Math.min(current, pages) || 1;
   if (sort !== "Terbaru")
     list.sort((a, b) =>
       sort === "Daya terendah"
@@ -421,25 +460,38 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
       <section className="hero">
         <img src={asset("hero.webp")} alt="" />
         <div>
-          <h1>{bookmarks ? "Rakitan Tersimpan" : "Jelajahi Rakitan PC"}</h1>
+          <h1>
+            {bookmarks
+              ? tr("Saved Builds", "Rakitan Tersimpan")
+              : tr("Explore PC Builds", "Jelajahi Rakitan PC")}
+          </h1>
           <p>
             {bookmarks
-              ? "Koleksi rakitan yang kamu simpan di perangkat ini."
-              : "Temukan inspirasi dan bagikan rakitan PC kamu bersama komunitas."}
+              ? tr(
+                  "Builds saved on this device.",
+                  "Koleksi rakitan yang kamu simpan di perangkat ini.",
+                )
+              : tr(
+                  "Find inspiration and share your PC build with the community.",
+                  "Temukan inspirasi dan bagikan rakitan PC kamu bersama komunitas.",
+                )}
           </p>
           <div className="search">
             <Search />
             <input
-              aria-label="Cari rakitan"
+              aria-label={tr("Search builds", "Cari rakitan")}
               ref={input}
               value={f.q}
               onChange={(e) => set({ ...f, q: e.target.value })}
-              placeholder="Cari rakitan, komponen, atau game..."
+              placeholder={tr(
+                "Search builds, parts, or games…",
+                "Cari rakitan, komponen, atau game...",
+              )}
             />
             {f.q ? (
               <button
                 className="square"
-                aria-label="Hapus pencarian"
+                aria-label={tr("Clear search", "Hapus pencarian")}
                 onClick={() => set({ ...f, q: "" })}
               >
                 <X />
@@ -450,7 +502,7 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
           </div>
         </div>
       </section>
-      <div className="tools">
+      <div ref={toolbar} className="tools">
         <div className="cats">
           {cats.map((c, i) => {
             const Icon = icons[i],
@@ -462,7 +514,7 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
                 key={c}
               >
                 <Icon />
-                {c}
+                {display(c)}
               </button>
             );
           })}
@@ -476,15 +528,17 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
           </button>
           <div className="sort">
             <ArrowDownUp />
-            {sort}
+            {display(sort)}
             <ChevronDown />
             <select
-              aria-label="Urutkan"
+              aria-label={tr("Sort by", "Urutkan")}
               value={sort}
               onChange={(e) => order(e.target.value)}
             >
               {["Terbaru", "Termurah", "Termahal", "Daya terendah"].map((s) => (
-                <option key={s}>{s}</option>
+                <option value={s} key={s}>
+                  {display(s)}
+                </option>
               ))}
             </select>
           </div>
@@ -492,16 +546,18 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
       </div>
       {(count > 0 || f.q) && (
         <div className="between results">
-          <b>{list.length} rakitan ditemukan</b>
+          <b>
+            {tr("Results", "Hasil")} ({list.length})
+          </b>
           <button onClick={() => set(empty)}>
             <RotateCcw />
-            Reset semua
+            {tr("Clear all", "Reset semua")}
           </button>
         </div>
       )}
       {list.length ? (
         <section className="cards">
-          {list.map((b) => (
+          {list.slice((page - 1) * 10, page * 10).map((b) => (
             <Card key={b.id} b={b} {...actions} />
           ))}
         </section>
@@ -510,27 +566,35 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
           <Monitor />
           <h2>
             {builds.length
-              ? "Tidak ada rakitan yang cocok"
+              ? tr("No matching builds", "Tidak ada rakitan yang cocok")
               : bookmarks
-                ? "Belum ada rakitan tersimpan"
-                : "Belum ada rakitan komunitas"}
+                ? tr("No saved builds yet", "Belum ada rakitan tersimpan")
+                : tr("No community builds yet", "Belum ada rakitan komunitas")}
           </h2>
           {!bookmarks && !builds.length ? (
             <Link className="primary" href="/buat">
               <Plus />
-              Buat rakitan pertama
+              {tr("Create the first build", "Buat rakitan pertama")}
             </Link>
           ) : bookmarks && !builds.length ? (
             <Link className="secondary" href="/">
-              Jelajahi rakitan
+              {tr("Explore builds", "Jelajahi rakitan")}
             </Link>
           ) : (
             <button className="secondary" onClick={() => set(empty)}>
-              Reset pencarian
+              {tr("Clear search", "Reset pencarian")}
             </button>
           )}
         </div>
       )}
+      <Pagination
+        page={page}
+        pages={pages}
+        move={(n) => {
+          turn(n);
+          toolbar.current.scrollIntoView({ block: "start" });
+        }}
+      />
       {filters && (
         <Filters f={f} builds={builds} set={set} close={() => open(false)} />
       )}
@@ -540,7 +604,7 @@ function Gallery({ builds, bookmarks, f, set, sort, order, ...actions }) {
 function Back() {
   return (
     <Link className="back" href="/">
-      <ArrowLeft /> Kembali ke galeri
+      <ArrowLeft /> {tr("Back to gallery", "Kembali ke galeri")}
     </Link>
   );
 }
@@ -549,7 +613,7 @@ function Details({ b, ...actions }) {
     return (
       <>
         <Back />
-        <h2>Rakitan tidak ditemukan</h2>
+        <h2>{tr("Build not found", "Rakitan tidak ditemukan")}</h2>
       </>
     );
   return (
@@ -562,7 +626,7 @@ function Details({ b, ...actions }) {
             <Author b={b} />
             <h1>{b.title}</h1>
             <h2>{money(total(b))}</h2>
-            <p>{b.categories.join(" · ")}</p>
+            <p>{b.categories.map(display).join(" · ")}</p>
             {b.games && (
               <p>
                 <Gamepad2 /> {b.games}
@@ -571,22 +635,24 @@ function Details({ b, ...actions }) {
             <p>
               <Zap /> {b.watts} W {ram(b) > 0 && " · " + ram(b) + " GB RAM"}
             </p>
-            <Watt />
+            <Watt report={validWattlab(b.wattlab) ? b.wattlab : ""} />
             <div className="line">
               <button className="primary" onClick={() => actions.share(b)}>
                 <Share2 />
-                Bagikan rakitan
+                {tr("Share build", "Bagikan rakitan")}
               </button>
               <Save b={b} {...actions} />
             </div>
           </div>
         </div>
         <div className="box">
-          <h2>Daftar komponen</h2>
+          <h2>{tr("Parts list", "Daftar komponen")}</h2>
           {b.example && (
             <p>
-              Contoh rakitan dengan harga ilustratif. Tautan membuka pencarian
-              produk.
+              {tr(
+                "Sample build with illustrative prices. Links open product searches.",
+                "Contoh rakitan dengan harga ilustratif. Tautan membuka pencarian produk.",
+              )}
             </p>
           )}
           {b.parts.map((p, i) => (
@@ -603,7 +669,7 @@ function Details({ b, ...actions }) {
               </div>
               <div>
                 <small>
-                  {p.type}
+                  {display(p.type)}
                   {p.type === "RAM" ? " · " + p.gb + " GB/unit" : ""}
                 </small>
                 <h3>{p.name}</h3>
@@ -628,7 +694,7 @@ function Details({ b, ...actions }) {
             </div>
           ))}
           <div className="between grand">
-            <b>Total harga</b>
+            <b>{tr("Total price", "Total harga")}</b>
             <h2>{money(total(b))}</h2>
           </div>
         </div>
@@ -685,45 +751,67 @@ function ComponentRow({ p, change, remove, index, publishing }) {
       clipboard.getData("text/plain"),
       clipboard.getData("text/html"),
     );
-    const fields = [
-      ["name", "nama"],
-      ["price", "harga"],
-      ["image", "gambar"],
-    ]
-      .filter(([key]) => info[key] && p[key] === "")
-      .map(([, label]) => label);
-    if (!fields.length) {
+    const hasNewData = ["name", "price", "image"].some(
+      (key) => info[key] && p[key] === "",
+    );
+    if (!hasNewData) {
       show(
-        "Tidak ada data baru. Salin harga seperti Rp1.215.000 atau tag <img> produk. Kolom yang sudah terisi dipertahankan.",
+        tr(
+          "No new details found. Copy a price such as Rp1.215.000 or an <img> tag. Existing values are kept.",
+          "Tidak ada data baru. Salin harga seperti Rp1.215.000 atau tag <img> produk. Kolom yang sudah terisi dipertahankan.",
+        ),
       );
       return;
     }
     stop(
-      "Berhasil mengisi " +
-        fields.join(", ") +
-        ". Periksa kembali varian dan harga satuan.",
+      tr(
+        "Product details added. Check the variant and price.",
+        "Data produk ditambahkan. Periksa varian dan harga satuan.",
+      ),
     );
     applyInfo(info);
   }
 
   async function fill() {
+    const fallback = listingTitle(p.url);
+    function suggestName() {
+      if (fallback) applyInfo({ name: fallback });
+    }
     const controller = new AbortController();
     pending.current = controller;
     wait(true);
-    show("Sedang membaca produk. Kamu tetap bisa mengisi kolom di bawah.");
+    show(
+      tr(
+        "Reading the product. You can keep typing.",
+        "Sedang membaca produk. Kamu tetap bisa mengisi kolom di bawah.",
+      ),
+    );
     const timer = setTimeout(() => {
-      if (pending.current === controller)
-        stop("Toko belum merespons dalam 8 detik. Isi manual atau coba lagi.");
+      if (pending.current === controller) {
+        suggestName();
+        stop(
+          tr(
+            "No response in 8 seconds. Enter details manually or retry.",
+            "Toko belum merespons dalam 8 detik. Isi manual atau coba lagi.",
+          ),
+        );
+      }
     }, 8000);
     try {
       const info = await api("product", { url: p.url }, controller.signal);
       if (controller.signal.aborted) return;
-      applyInfo(info);
+      applyInfo({ ...info, name: info.name || fallback });
       show(
-        "Periksa harga, gambar, dan varian produk. Lengkapi data yang kosong.",
+        tr(
+          "Check the variant and any voucher prices. Fill in missing details.",
+          "Periksa varian dan harga voucher. Lengkapi data yang kosong.",
+        ),
       );
     } catch (e) {
-      if (!controller.signal.aborted) show(e.message);
+      if (!controller.signal.aborted) {
+        suggestName();
+        show(e.message);
+      }
     } finally {
       clearTimeout(timer);
       if (pending.current === controller) {
@@ -735,11 +823,13 @@ function ComponentRow({ p, change, remove, index, publishing }) {
   return (
     <fieldset>
       <div className="between">
-        <b>Komponen {index + 1}</b>
+        <b>
+          {tr("Part", "Komponen")} {index + 1}
+        </b>
         <button
           type="button"
           className="square"
-          aria-label="Hapus komponen"
+          aria-label={tr("Remove part", "Hapus komponen")}
           onClick={remove}
         >
           <Trash2 />
@@ -747,12 +837,20 @@ function ComponentRow({ p, change, remove, index, publishing }) {
       </div>
       <div className="grid">
         <label className="full">
-          Link marketplace (opsional)
+          {tr("Product link (optional)", "Link marketplace (opsional)")}
           <div className="line">
             <input
               type="url"
               placeholder="https://tokopedia.com/..."
               value={p.url}
+              onPaste={(e) => {
+                const url = productLink(e.clipboardData.getData("text/plain"));
+                if (url) {
+                  e.preventDefault();
+                  stop();
+                  change({ url });
+                }
+              }}
               maxLength="750"
               onChange={(e) => {
                 stop();
@@ -765,31 +863,42 @@ function ComponentRow({ p, change, remove, index, publishing }) {
               disabled={!supported || publishing}
               onClick={
                 busy
-                  ? () => stop("Pembacaan dibatalkan. Silakan isi manual.")
+                  ? () =>
+                      stop(
+                        tr(
+                          "Cancelled. Enter details manually.",
+                          "Pembacaan dibatalkan. Silakan isi manual.",
+                        ),
+                      )
                   : fill
               }
             >
               {busy ? <X /> : <WandSparkles />}
-              {busy ? "Batalkan" : "Isi otomatis"}
+              {busy ? tr("Cancel", "Batalkan") : tr("Autofill", "Isi otomatis")}
             </button>
           </div>
         </label>
         {p.url && !supported && (
           <small className="full" role="status">
-            Gunakan tautan HTTPS Tokopedia atau Toco untuk isi otomatis. Tautan
-            lain tetap bisa disimpan dengan data manual.
+            {tr(
+              "Autofill requires a Tokopedia, Shopee or Toco HTTPS link. You can save other links with manually entered details.",
+              "Gunakan tautan HTTPS Tokopedia, Shopee, atau Toco untuk isi otomatis. Tautan lain tetap bisa disimpan dengan data manual.",
+            )}
           </small>
         )}
         <details className="full product-paste">
-          <summary>Tempel data produk dari toko</summary>
+          <summary>
+            {tr("Paste product details", "Tempel data produk dari toko")}
+          </summary>
           <small>
-            Salin bagian nama, harga dan gambar di halaman produk, lalu tempel
-            di sini. Bisa juga tempel tag &lt;img&gt; atau harga saja. Hanya
-            kolom kosong yang diisi.
+            {tr(
+              "Copy the product title, price and image from the store, then paste here. You can also paste an <img> tag or price alone. Only empty fields will be filled.",
+              "Salin bagian nama, harga dan gambar di halaman produk, lalu tempel di sini. Bisa juga tempel tag <img> atau harga saja. Hanya kolom kosong yang diisi.",
+            )}
           </small>
           <input
-            aria-label="Tempel data produk"
-            placeholder="Tempel di sini (Ctrl+V)"
+            aria-label={tr("Paste product data", "Tempel data produk")}
+            placeholder={tr("Paste here (Ctrl+V)", "Tempel di sini (Ctrl+V)")}
             value=""
             onChange={() => {}}
             onPaste={pasteProduct}
@@ -799,28 +908,30 @@ function ComponentRow({ p, change, remove, index, publishing }) {
           {msg}
         </small>
         <label>
-          Jenis
+          {tr("Type", "Jenis")}
           <select
             value={p.type}
             onChange={(e) => change({ type: e.target.value })}
           >
             {types.map((t) => (
-              <option key={t}>{t}</option>
+              <option value={t} key={t}>
+                {display(t)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Nama komponen
+          {tr("Part name", "Nama komponen")}
           <input
             required
             maxLength="130"
             value={p.name}
-            placeholder="Merek dan model"
+            placeholder={tr("Brand and model", "Merek dan model")}
             onChange={(e) => change({ name: e.target.value })}
           />
         </label>
         <label>
-          Harga satuan (Rp)
+          {tr("Unit price (Rp)", "Harga satuan (Rp)")}
           <input
             required
             type="number"
@@ -839,10 +950,11 @@ function ComponentRow({ p, change, remove, index, publishing }) {
           />
         </label>
         <label>
-          Jumlah
+          {tr("Quantity", "Jumlah")}
           <div className="counter">
             <button
               type="button"
+              aria-label={tr("Decrease quantity", "Kurangi jumlah")}
               onClick={() => change({ qty: Math.max(1, +p.qty - 1) })}
             >
               <Minus />
@@ -857,6 +969,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
             />
             <button
               type="button"
+              aria-label={tr("Increase quantity", "Tambah jumlah")}
               onClick={() => change({ qty: Math.min(99, +p.qty + 1) })}
             >
               <Plus />
@@ -865,7 +978,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
         </label>
         {p.type === "RAM" && (
           <label className="full">
-            Kapasitas RAM per unit (GB)
+            {tr("RAM per unit (GB)", "Kapasitas RAM per unit (GB)")}
             <input
               required
               type="number"
@@ -877,7 +990,7 @@ function ComponentRow({ p, change, remove, index, publishing }) {
           </label>
         )}
         <label className="full">
-          URL gambar (opsional)
+          {tr("Image URL (optional)", "URL gambar (opsional)")}
           <div className="line">
             {p.image && (
               <img
@@ -901,8 +1014,10 @@ function ComponentRow({ p, change, remove, index, publishing }) {
         </label>
         {/[?&]x-expires=/i.test(p.image) && (
           <small className="full">
-            Tautan gambar ini bersifat sementara. Gunakan URL permanen agar foto
-            tetap tampil saat rakitan dibagikan.
+            {tr(
+              "This image link expires. Use a permanent URL to keep the photo visible when sharing.",
+              "Tautan gambar ini bersifat sementara. Gunakan URL permanen agar foto tetap tampil saat rakitan dibagikan.",
+            )}
           </small>
         )}
         <div className="between full">
@@ -922,6 +1037,16 @@ function Editor({ save, demo }) {
     e.preventDefault();
     if (busy || !parts.length || !cats.length) return;
     const data = Object.fromEntries(new FormData(e.target));
+    data.wattlab = data.wattlab.trim();
+    if (!validWattlab(data.wattlab)) {
+      warn(
+        tr(
+          "Paste the link from WattLab’s Share button.",
+          "Tempel tautan dari tombol Bagikan WattLab.",
+        ),
+      );
+      return;
+    }
     wait(true);
     warn("");
     try {
@@ -946,32 +1071,32 @@ function Editor({ save, demo }) {
   return (
     <>
       <Back />
-      <h1>Buat Rakitan</h1>
+      <h1>{tr("Create Build", "Buat Rakitan")}</h1>
       <form className="details editor" onSubmit={submit}>
         <div>
           <section className="box">
-            <h2>Informasi rakitan</h2>
+            <h2>{tr("Build details", "Informasi rakitan")}</h2>
             <div className="grid">
               <label>
-                Judul rakitan
+                {tr("Build title", "Judul rakitan")}
                 <input
                   name="title"
                   maxLength="65"
                   required
-                  placeholder="Mis. Midnight Build"
+                  placeholder={tr("e.g. Midnight Build", "Mis. Midnight Build")}
                 />
               </label>
               <label>
-                Nama perakit
+                {tr("Builder name", "Nama perakit")}
                 <input
                   name="author"
                   maxLength="36"
                   required
-                  placeholder="Nama atau alias"
+                  placeholder={tr("Name or alias", "Nama atau alias")}
                 />
               </label>
               <div className="full">
-                <b>Kategori</b>
+                <b>{tr("Category", "Kategori")}</b>
                 <div className="cats">
                   {categories.map((c) => (
                     <button
@@ -986,13 +1111,13 @@ function Editor({ save, demo }) {
                         )
                       }
                     >
-                      {c}
+                      {display(c)}
                     </button>
                   ))}
                 </div>
               </div>
               <label>
-                Game (opsional)
+                {tr("Games (optional)", "Game (opsional)")}
                 <input
                   name="games"
                   maxLength="200"
@@ -1000,19 +1125,40 @@ function Editor({ save, demo }) {
                 />
               </label>
               <label>
-                Estimasi daya (W)
+                {tr("Estimated power (W)", "Estimasi daya (W)")}
                 <input
                   name="watts"
                   required
                   type="number"
                   min="1"
                   max="10000"
-                  placeholder="Mis. 350"
+                  placeholder={tr("e.g. 350", "Mis. 350")}
                 />
                 <Watt />
               </label>
               <label className="full">
-                URL foto rakitan (opsional)
+                {tr(
+                  "WattLab share link (optional)",
+                  "Tautan berbagi WattLab (opsional)",
+                )}
+                <input
+                  name="wattlab"
+                  type="url"
+                  maxLength="16000"
+                  placeholder="https://zoratech87.github.io/Wattlab/?build=…"
+                />
+                <small>
+                  {tr(
+                    "Shared settings, including your electricity tariff, will be public.",
+                    "Pengaturan yang dibagikan, termasuk tarif listrik, akan terlihat publik.",
+                  )}
+                </small>
+              </label>
+              <label className="full">
+                {tr(
+                  "Build photo URL (optional)",
+                  "URL foto rakitan (opsional)",
+                )}
                 <input
                   name="cover"
                   type="url"
@@ -1023,13 +1169,18 @@ function Editor({ save, demo }) {
             </div>
           </section>
           <div className="intro">
-            <h2>Komponen</h2>
+            <h2>{tr("Parts", "Komponen")}</h2>
             <p>
               <strong>
-                Isi otomatis hanya tersedia untuk Tokopedia dan Toco.
+                {tr(
+                  "Autofill is available only for Tokopedia, Shopee and Toco.",
+                  "Isi otomatis hanya tersedia untuk Tokopedia, Shopee, dan Toco.",
+                )}
               </strong>{" "}
-              Hasil bergantung pada data publik toko. Untuk marketplace lain,
-              masukkan data secara manual.
+              {tr(
+                "Results depend on public listings. Enter other stores’ details manually.",
+                "Hasil bergantung pada data publik toko. Untuk marketplace lain, masukkan data secara manual.",
+              )}
             </p>
           </div>
           {parts.map((p, i) => (
@@ -1067,15 +1218,15 @@ function Editor({ save, demo }) {
             }
           >
             <Plus />
-            Tambah komponen
+            {tr("Add part", "Tambah komponen")}
           </button>
         </div>
         <aside className="box">
-          <h2>Ringkasan</h2>
+          <h2>{tr("Summary", "Ringkasan")}</h2>
           {parts.map((p) => (
             <div className="between mini" key={p.key}>
               <span>
-                {p.qty} × {p.name || p.type}
+                {p.qty} × {p.name || display(p.type)}
               </span>
               <b>{money(p.qty * p.price)}</b>
             </div>
@@ -1086,18 +1237,31 @@ function Editor({ save, demo }) {
           </div>
           <p>
             {demo
-              ? "Mode demo lokal. Rakitan tersimpan di server ini."
-              : "Informasi dan tautan rakitan akan tampil di galeri publik."}
+              ? tr(
+                  "Local demo. Builds are stored on this server.",
+                  "Mode demo lokal. Rakitan tersimpan di server ini.",
+                )
+              : tr(
+                  "Details and links will appear in the public gallery.",
+                  "Informasi dan tautan rakitan akan tampil di galeri publik.",
+                )}
           </p>
           {!!error && <p className="error">{error}</p>}
           {(!cats.length || !parts.length) && (
-            <p>Pilih minimal satu kategori dan satu komponen.</p>
+            <p>
+              {tr(
+                "Choose at least one category and one part.",
+                "Pilih minimal satu kategori dan satu komponen.",
+              )}
+            </p>
           )}
           <button
             className="primary"
             disabled={busy || !cats.length || !parts.length}
           >
-            {busy ? "Menyimpan..." : "Terbitkan Rakitan"}
+            {busy
+              ? tr("Saving…", "Menyimpan...")
+              : tr("Publish Build", "Terbitkan Rakitan")}
             <ArrowUpRight />
           </button>
         </aside>
@@ -1106,6 +1270,7 @@ function Editor({ save, demo }) {
   );
 }
 function App() {
+  const [, refresh] = useState(0);
   const [path, setPath] = useState(currentPath()),
     [data, setData] = useState(null),
     [error, warn] = useState("");
@@ -1142,17 +1307,28 @@ function App() {
     bookmarks = path === "/tersimpan";
   return (
     <>
-      <Header saved={bookmarks} />
+      <Header saved={bookmarks} refresh={refresh} />
       <main className="wrap">
         {error ? (
           <div className="empty">
             <p>{error}</p>
             <button className="secondary" onClick={() => location.reload()}>
-              Coba lagi
+              {tr("Try again", "Coba lagi")}
             </button>
           </div>
         ) : !data ? (
-          <p>Memuat rakitan...</p>
+          <p>{tr("Loading builds…", "Memuat rakitan...")}</p>
+        ) : path === "/admin" ? (
+          <Admin
+            builds={data.builds}
+            removed={(id) => {
+              setData((prev) => ({
+                ...prev,
+                builds: prev.builds.filter((x) => x.id !== id),
+              }));
+              if (saved.includes(id)) toggle(id);
+            }}
+          />
         ) : path === "/buat" ? (
           <Editor
             demo={data.demo}
@@ -1179,7 +1355,8 @@ function App() {
         )}
         {sharing && <Sharing b={sharing} close={() => share(null)} />}
         <footer>
-          BuildurPC {data?.demo && " · Mode demo lokal dengan contoh rakitan"}
+          {tr("Built by", "Dibuat oleh")} <strong>Zoratech &amp; Codex</strong>{" "}
+          {data?.demo && tr(" · Local demo", " · Demo lokal")}
         </footer>
       </main>
     </>

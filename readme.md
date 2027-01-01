@@ -1,6 +1,15 @@
 # BuildurPC
 
-Galeri rakitan PC komunitas berbahasa Indonesia. GitHub Pages menyajikan antarmuka statis. Google Apps Script menerima kiriman publik, menghitung harga serta RAM, dan menyimpan data di spreadsheet pribadi pemilik. Pengunjung tidak perlu login.
+Galeri rakitan PC komunitas dengan bahasa Inggris dan tema terang sebagai bawaan. Bahasa Indonesia dan tema gelap dapat dipilih di header. Harga selalu dalam rupiah. GitHub Pages menyajikan antarmuka statis. Google Apps Script menerima kiriman publik, menghitung harga serta RAM, dan menyimpan data di spreadsheet pribadi pemilik. Pengunjung tidak perlu login.
+
+## Memperbarui instalasi Google Sheets
+
+1. Buka **Ekstensi → Apps Script** dari spreadsheet yang sudah terhubung. Ganti isi Code.gs dengan [skrip terbaru](apps-script/Code.gs), lalu simpan.
+2. Jalankan **setup** dari editor. Fungsi ini menambah header WattLab di kolom L yang kosong dan mempertahankan data lama. Bila kolom itu sudah berisi data lain, pindahkan dahulu ke tempat aman.
+3. Untuk mengaktifkan moderasi, buka **Project Settings → Script Properties**. Simpan kata sandi unik sebagai `ADMIN_PASSWORD`. Hanya pemilik tepercaya yang boleh punya akses editor ke proyek dan spreadsheet. Jangan menulis kata sandi di GitHub, Code.gs, atau config.js. Akun tunggal `admin` memakai sesi maksimal 15 menit. Penghapusan permanen memerlukan konfirmasi dan sesi aktif.
+4. Gunakan **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. Buka kembali URL `/exec` tanpa login dan pastikan respons memuat `"apiVersion":2`. Muat ulang situs setelah deployment.
+
+Galeri dan daftar tersimpan menampilkan 10 rakitan per halaman. Ketik model di filter CPU atau GPU lalu pilih saran. Urutan performa di [hardware.js](hardware.js) adalah perkiraan. Untuk membagikan rincian daya, salin tautan **Share** dari [WattLab](https://zoratech87.github.io/Wattlab/) ke formulir rakitan. Pengaturan di dalam tautan tersebut akan terlihat publik.
 
 ## Menghubungkan Google Sheets tanpa API key
 
@@ -8,7 +17,7 @@ Galeri rakitan PC komunitas berbahasa Indonesia. GitHub Pages menyajikan antarmu
 2. Dari spreadsheet, buka **Ekstensi → Apps Script**. Di proyek baru, ganti contoh fungsi di editor dengan seluruh isi [apps-script/Code.gs](apps-script/Code.gs), lalu simpan.
 3. Pilih fungsi **setup** di bagian atas editor dan klik **Run**. Tinjau dan berikan izin dengan akun pemilik spreadsheet. Pastikan tab **BuildurPC** sudah muncul. Skrip mengingat ID spreadsheet dan tab secara otomatis. Jangan menjalankan doPost dari editor.
 4. Pilih **Deploy → New deployment → Select type → Web app**. Pilih **Execute as → Me** dan **Who has access → Anyone**. Klik **Deploy** dan salin **Web app URL** yang berakhiran `/exec`. Jika hanya ada pilihan yang mewajibkan login, gunakan akun yang mengizinkan akses anonim atau hubungi admin Workspace.
-5. Buka URL itu di jendela samaran tanpa login. Pada spreadsheet baru hasilnya seharusnya `{"demo":false,"builds":[]}`. Bila diminta login, periksa pengaturan akses dan pastikan URL bukan `/dev`.
+5. Buka URL itu di jendela samaran tanpa login. Pada spreadsheet baru hasilnya seharusnya `{"demo":false,"builds":[],"apiVersion":2}`. Bila diminta login, periksa pengaturan akses dan pastikan URL bukan `/dev`.
 6. Masukkan URL publik tersebut di [public/config.js](public/config.js). Jika memakai paket statis yang sudah diekstrak, edit `config.js` di samping `index.html`. Contoh format berikut memerlukan ID deployment asli.
 
 ```js
@@ -59,21 +68,21 @@ GOOGLE_APPLICATION_CREDENTIALS=/lokasi/aman/service-account.json
 
 5. Izinkan HTTPS ke `sheets.googleapis.com` dan `oauth2.googleapis.com` di lingkungan server. Mulai ulang server. Buka galeri dan periksa respons `GET /api/builds` memiliki `demo: false`. Terbitkan satu rakitan, cek baris baru di spreadsheet, lalu buka tautannya di browser lain.
 
-Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak dibaca atau diubah. Bila tab BuildurPC sudah berisi header yang berbeda, pindahkan atau ubah nama tab lama sebelum menghubungkan. Data lama dengan struktur lain membutuhkan pemetaan terpisah. Setiap baris menyimpan ID, waktu, judul, perakit, kategori, game, watt, foto, total Rp, RAM GB, dan daftar komponen JSON. Nilai disimpan dalam mode RAW. Situs menghitung ulang harga dan kapasitas dari komponen. Cache pembacaan berlaku 10 detik dan dihapus setelah penulisan di server yang sama. Bila koneksi gagal, aplikasi menampilkan galat.
+Server membuat tab **BuildurPC** dan header saat akses pertama. Tab lain tidak dibaca atau diubah. Bila tab BuildurPC sudah berisi header yang berbeda, pindahkan atau ubah nama tab lama sebelum menghubungkan. Data lama dengan struktur lain membutuhkan pemetaan terpisah. Setiap baris menyimpan ID, waktu, judul, perakit, kategori, game, watt, foto, total Rp, RAM GB, daftar komponen JSON, dan tautan WattLab opsional. Nilai disimpan dalam mode RAW. Situs menghitung ulang harga dan kapasitas dari komponen. Cache pembacaan berlaku 10 detik dan dihapus setelah penulisan di server yang sama. Bila koneksi gagal, aplikasi menampilkan galat.
 
 ### Cara pakai dan batasan
 
 - Masukkan harga satuan dalam rupiah. Untuk dua keping RAM masing-masing 8 GB yang dijual satuan, pilih 8 GB dengan jumlah 2. Bila dijual satu kit, masukkan harga kit, 16 GB dan jumlah 1.
-- Isi otomatis membaca JSON-LD dan Open Graph melalui HTTPS dari domain di `product.js`. Setiap pengalihan diperiksa. Toko yang memerlukan JavaScript, login, atau verifikasi dapat memblokirnya. Cek varian, harga, dan URL gambar sebelum terbit. Harga tidak diperbarui otomatis setelah publikasi.
-- Pencarian menerima nama komponen seperti RTX 3060 12GB. Filter performa memakai urutan perkiraan di `model.js`, bukan hasil benchmark. Game dan estimasi daya diisi perakit. Gunakan [Wattlab](https://zoratech87.github.io/Wattlab/) untuk menghitung daya.
+- Isi otomatis membaca JSON-LD dan Open Graph melalui HTTPS dari domain di `product-fields.js`. Setiap pengalihan diperiksa. Toko yang memerlukan JavaScript, login, atau verifikasi dapat memblokirnya. Cek varian, harga, dan URL gambar sebelum terbit. Harga tidak diperbarui otomatis setelah publikasi.
+- Pencarian menerima nama komponen seperti RTX 3060 12GB. Filter performa memakai urutan perkiraan di `hardware.js`. Game dan estimasi daya diisi perakit. Gunakan [Wattlab](https://zoratech87.github.io/Wattlab/) untuk menghitung daya.
 - Tautan pendek `/r/<id>` memakai domain situs. Agar dapat diakses publik, jalankan server Node.js di hosting HTTPS dengan alamat tetap. GitHub Pages saja tidak menjalankan API. Data rakitan beserta semua URL bersifat publik. Bookmark tersimpan di browser.
 - Pengiriman tanpa akun dibatasi 30 permintaan per menit per IP bersama fitur isi otomatis. Sebelum peluncuran skala besar, sesuaikan pengaturan proxy tepercaya dengan hosting dan siapkan moderasi spam. Pengujian otomatis menggunakan simulasi Sheets dan metadata, tanpa kredensial asli.
 
-## Mengambil data produk Tokopedia dan Toco
+## Mengambil data produk Tokopedia, Shopee, dan Toco
 
-**Isi otomatis hanya tersedia untuk Tokopedia dan Toco.** Tautan marketplace lain tetap dapat disimpan secara manual. Di bagian Komponen, masukkan URL produk lalu klik **Isi otomatis**. Jika metadata tidak lengkap, skrip terbaru juga mencari gambar utama dan elemen harga produk pada HTML yang dikirim toko. Hasil bisa berbeda dari tampilan browser jika toko memerlukan JavaScript atau membatasi akses.
+**Isi otomatis hanya tersedia untuk Tokopedia, Shopee, dan Toco.** Tautan marketplace lain tetap dapat disimpan secara manual. Di bagian Komponen, masukkan URL produk lalu klik **Autofill** atau **Isi otomatis**. Pastikan varian dan harga sesuai, terutama jika toko menampilkan harga dengan voucher. Jika metadata tidak lengkap, skrip terbaru juga mencari gambar utama dan elemen harga produk pada HTML yang dikirim toko. Hasil bisa berbeda dari tampilan browser jika toko memerlukan JavaScript atau membatasi akses.
 
-Untuk memperbarui deployment lama, ganti isi Code.gs di editor Apps Script dengan [versi terbaru](apps-script/Code.gs), simpan, lalu pilih **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. URL dan pengaturan spreadsheet tetap berlaku.
+Untuk memperbarui deployment lama, ganti isi Code.gs di editor Apps Script dengan [versi terbaru](apps-script/Code.gs), simpan, jalankan **setup**, lalu pilih **Deploy → Manage deployments → Edit → New version → Deploy** pada deployment yang sama. URL dan pengaturan spreadsheet tetap berlaku.
 
 zoratech
 
